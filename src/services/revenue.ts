@@ -1,5 +1,7 @@
 import pb from '@/lib/pocketbase/client'
 
+export type PaymentMethod = 'avista_pix' | 'parcelado_cartao' | 'parcelado_pix'
+
 export interface Revenue {
   id: string
   description: string
@@ -7,6 +9,10 @@ export interface Revenue {
   date: string
   category: 'Consultas' | 'Planos' | 'Particulares' | 'Outros'
   received_status: boolean
+  payment_method?: PaymentMethod | ''
+  installments?: number
+  patient_id?: string
+  expand?: { patient_id?: { id: string; name: string } }
   created: string
   updated: string
 }

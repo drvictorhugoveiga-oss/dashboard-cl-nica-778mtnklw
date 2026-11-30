@@ -46,6 +46,21 @@ export interface Reminder {
   patient_name?: string
 }
 
+export interface PlanStatusItem {
+  planId: string
+  plan: string
+  price: number
+  durationMonths: number
+  status: 'quite' | 'faltam' | 'sem-lancamentos'
+  missingInstallments: number
+  paidInstallments: number
+  totalInstallments: number
+}
+
+export interface ActivePlanRow extends PlanStatusItem {
+  count: number
+}
+
 export interface DashboardData {
   grossRevenue: number
   professionalCosts: number
@@ -62,6 +77,65 @@ export interface DashboardData {
   financialTimeline: { month: string; revenue: number; costs: number }[]
   monthlyConsultations: number
   consultationsByProfessional: { name: string; count: number }[]
+  activePlans: ActivePlanRow[]
+}
+
+interface RevenueLike {
+  patient_id?: string
+  installments?: number
+  received_status?: boolean
+}
+
+/**
+ * Calcula o status de pagamento dos planos ativos:
+ * total de parcelas = installments da receita parcelada (ou 1 se à vista),
+ * pagas = parcelas com receita marcada como recebida.
+ */
+export function computeActivePlans(
+  plans: { id: string; name?: string }[],
+  activePatients: { id: string; plan_id?: string }[],
+  revenues: RevenueLike[],
+): ActivePlanRow[] {
+  return plans
+    .map((plan) => {
+      const planPatients = activePatients.filter((p) => p.plan_id === plan.id)
+      const patientIds = new Set(planPatients.map((p) => p.id))
+      const planRevenues = revenues.filter((r) => r.patient_id && patientIds.has(r.patient_id))
+
+      const paidInstallments = planRevenues.filter((r) => r.received_status).length
+      const pendingCount = planRevenues.filter((r) => !r.received_status).length
+      const totalInstallments = planRevenues.reduce(
+        (max, r) => Math.max(max, r.installments || 1),
+        0,
+      )
+
+      let status: PlanStatusItem['status']
+      let missingInstallments: number
+      if (totalInstallments === 0) {
+        status = 'sem-lancamentos'
+        missingInstallments = 0
+      } else if (pendingCount > 0) {
+        status = 'faltam'
+        missingInstallments = pendingCount
+      } else {
+        status = 'quite'
+        missingInstallments = 0
+      }
+
+      return {
+        planId: plan.id,
+        plan: plan.name || 'Sem nome',
+        count: planPatients.length,
+        price: 0,
+        durationMonths: 0,
+        status,
+        missingInstallments,
+        paidInstallments,
+        totalInstallments,
+      }
+    })
+    .filter((row) => row.count > 0)
+    .sort((a, b) => b.count - a.count)
 }
 
 export function useDashboardData() {
@@ -75,6 +149,7 @@ export function useDashboardData() {
     netProfit: 0,
     totalPatients: 0,
     patientsByPlan: [],
+    activePlans: [],
     birthdays: [],
     expiring: [],
     pendingReminders: [],
@@ -159,6 +234,8 @@ export function useDashboardData() {
 
       const netProfit = grossRevenue - professionalCosts - thisMonthOpCosts
       const netMargin = grossRevenue > 0 ? (netProfit / grossRevenue) * 100 : 0
+
+      const activePlans = computeActivePlans(plans, activePatients, revenues)
 
       const planStats = plans
         .map((plan) => {
@@ -333,6 +410,7 @@ export function useDashboardData() {
         financialTimeline,
         monthlyConsultations,
         consultationsByProfessional,
+        activePlans,
       })
     } catch (err) {
       console.error(err)

@@ -2,11 +2,10 @@ import { useState, useEffect } from 'react'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -19,6 +18,37 @@ import {
 import { Switch } from '@/components/ui/switch'
 import pb from '@/lib/pocketbase/client'
 import { useToast } from '@/hooks/use-toast'
+import type { PaymentMethod } from '@/services/revenue'
+
+export const PAYMENT_METHOD_OPTIONS: {
+  value: PaymentMethod
+  label: string
+  installmentLabel: string
+}[] = [
+  {
+    value: 'avista_pix',
+    label: 'Pagamento à vista/PIX',
+    installmentLabel: 'PIX',
+  },
+  {
+    value: 'parcelado_cartao',
+    label: 'Pagamento parcelado — Cartão',
+    installmentLabel: 'Cartão',
+  },
+  {
+    value: 'parcelado_pix',
+    label: 'Pagamento parcelado — PIX',
+    installmentLabel: 'PIX parcelado',
+  },
+]
+
+export const paymentMethodLabel = (method?: string | null) =>
+  PAYMENT_METHOD_OPTIONS.find((o) => o.value === method)?.label || ''
+
+interface PatientOption {
+  id: string
+  name: string
+}
 
 export function RevenueDialog({
   open,
@@ -35,35 +65,98 @@ export function RevenueDialog({
     date: '',
     category: 'Consultas',
     received_status: false,
+    payment_method: '' as PaymentMethod | '',
+    installments: '',
+    patient_id: '',
   })
+  const [patients, setPatients] = useState<PatientOption[]>([])
   const [loading, setLoading] = useState(false)
+  const [installmentsError, setInstallmentsError] = useState('')
   const { toast } = useToast()
 
+  const isParcelado =
+    formData.payment_method === 'parcelado_cartao' || formData.payment_method === 'parcelado_pix'
+  const isPlanCategory = formData.category === 'Planos'
+
   useEffect(() => {
-    if (item && open) {
+    if (!open) return
+    if (item) {
       setFormData({
-        description: item.description,
-        value: item.value.toString(),
-        date: item.date ? item.date.split(' ')[0] : '',
-        category: item.category,
-        received_status: item.received_status,
+        description: item.description || '',
+        value: item.value?.toString() || '',
+        date: item.date ? item.date.split(' ')[0].split('T')[0] : '',
+        category: item.category || 'Consultas',
+        received_status: !!item.received_status,
+        payment_method: (item.payment_method as PaymentMethod) || '',
+        installments: item.installments ? String(item.installments) : '',
+        patient_id: item.patient_id || '',
       })
-    } else if (open) {
+    } else {
       setFormData({
         description: '',
         value: '',
         date: new Date().toISOString().split('T')[0],
         category: 'Consultas',
         received_status: false,
+        payment_method: '',
+        installments: '',
+        patient_id: '',
       })
     }
+    setInstallmentsError('')
   }, [item, open])
+
+  // Pacientes com plano ativo, para vincular a receita ao plano do paciente
+  useEffect(() => {
+    if (!open || !isPlanCategory) return
+    let cancelled = false
+    pb.collection('patients')
+      .getFullList({
+        filter: 'status = "active" && plan_id != ""',
+        sort: 'name',
+      })
+      .then((res) => {
+        if (!cancelled) setPatients(res.map((p) => ({ id: p.id, name: p.name })))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [open, isPlanCategory])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    if (isParcelado) {
+      const n = parseInt(formData.installments, 10)
+      if (!formData.installments || isNaN(n) || n < 1) {
+        setInstallmentsError('Informe em quantas vezes (mínimo 1)')
+        return
+      }
+    }
+    setInstallmentsError('')
+
     setLoading(true)
     try {
-      const data = { ...formData, value: parseFloat(formData.value) }
+      const data: Record<string, any> = {
+        description: formData.description,
+        value: parseFloat(formData.value),
+        date: formData.date,
+        category: formData.category,
+        received_status: formData.received_status,
+      }
+      if (formData.payment_method) {
+        data.payment_method = formData.payment_method
+        if (isParcelado) {
+          data.installments = parseInt(formData.installments, 10)
+        } else {
+          data.installments = 1
+        }
+      }
+      if (isPlanCategory && formData.patient_id) {
+        data.patient_id = formData.patient_id
+      }
+
       if (item) {
         await pb.collection('revenue').update(item.id, data)
         toast({ title: 'Atualizado com sucesso' })
@@ -81,14 +174,18 @@ export function RevenueDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{item ? 'Editar Ganho' : 'Novo Ganho'}</DialogTitle>
+          <DialogDescription>
+            Preencha os dados do ganho, incluindo a forma de pagamento.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label>Descrição</Label>
+            <Label htmlFor="revenue-description">Descrição</Label>
             <Input
+              id="revenue-description"
               required
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -96,18 +193,21 @@ export function RevenueDialog({
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Valor (R$)</Label>
+              <Label htmlFor="revenue-value">Valor (R$)</Label>
               <Input
+                id="revenue-value"
                 type="number"
                 step="0.01"
+                min="0.01"
                 required
                 value={formData.value}
                 onChange={(e) => setFormData({ ...formData, value: e.target.value })}
               />
             </div>
             <div className="space-y-2">
-              <Label>Data</Label>
+              <Label htmlFor="revenue-date">Data</Label>
               <Input
+                id="revenue-date"
                 type="date"
                 required
                 value={formData.date}
@@ -116,12 +216,12 @@ export function RevenueDialog({
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Categoria</Label>
+            <Label htmlFor="revenue-category">Categoria</Label>
             <Select
               value={formData.category}
               onValueChange={(v) => setFormData({ ...formData, category: v })}
             >
-              <SelectTrigger>
+              <SelectTrigger id="revenue-category">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -133,6 +233,79 @@ export function RevenueDialog({
               </SelectContent>
             </Select>
           </div>
+
+          {/* Paciente (apenas categoria Planos) — vincula a receita às parcelas do plano */}
+          {isPlanCategory && (
+            <div className="space-y-2">
+              <Label htmlFor="revenue-patient">Paciente (plano)</Label>
+              <Select
+                value={formData.patient_id}
+                onValueChange={(v) => setFormData({ ...formData, patient_id: v })}
+              >
+                <SelectTrigger id="revenue-patient">
+                  <SelectValue placeholder="Selecione o paciente..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {patients.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[10px] text-muted-foreground">
+                Vincule o ganho ao paciente para acompanhar as parcelas do plano.
+              </p>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <Label htmlFor="revenue-payment-method">Forma de pagamento</Label>
+            <Select
+              value={formData.payment_method}
+              onValueChange={(v) =>
+                setFormData({
+                  ...formData,
+                  payment_method: v as PaymentMethod,
+                  installments: v === 'avista_pix' ? '1' : formData.installments,
+                })
+              }
+            >
+              <SelectTrigger id="revenue-payment-method">
+                <SelectValue placeholder="Selecione..." />
+              </SelectTrigger>
+              <SelectContent>
+                {PAYMENT_METHOD_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {isParcelado && (
+            <div className="space-y-2">
+              <Label htmlFor="revenue-installments">Em quantas vezes</Label>
+              <Input
+                id="revenue-installments"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                max="48"
+                step="1"
+                required
+                value={formData.installments}
+                onChange={(e) => {
+                  setFormData({ ...formData, installments: e.target.value })
+                  setInstallmentsError('')
+                }}
+                aria-invalid={!!installmentsError}
+              />
+              {installmentsError && <p className="text-sm text-destructive">{installmentsError}</p>}
+            </div>
+          )}
+
           <div className="flex items-center space-x-2 pt-2">
             <Switch
               id="received"
@@ -141,14 +314,23 @@ export function RevenueDialog({
             />
             <Label htmlFor="received">Ganho Recebido?</Label>
           </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <div className="flex justify-end gap-2 pt-4">
+            <button
+              type="button"
+              className="px-4 py-2 rounded-md border border-input bg-background text-sm hover:bg-accent"
+              onClick={() => onOpenChange(false)}
+            >
               Cancelar
-            </Button>
-            <Button type="submit" disabled={loading}>
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm hover:bg-primary/90 disabled:opacity-50"
+            >
               {loading ? 'Salvando...' : 'Salvar'}
-            </Button>
-          </DialogFooter>
+            </button>
+            <input type="hidden" />
+          </div>
         </form>
       </DialogContent>
     </Dialog>

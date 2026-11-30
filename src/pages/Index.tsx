@@ -6,6 +6,7 @@ import { PendingReminders } from '@/components/dashboard/PendingReminders'
 import { DashboardDemographics } from '@/components/dashboard/DashboardDemographics'
 import { DashboardFinancial } from '@/components/dashboard/DashboardFinancial'
 import { DashboardConsultations } from '@/components/dashboard/DashboardConsultations'
+import { ActivePlansStatus } from '@/components/dashboard/ActivePlansStatus'
 import { useDashboardData } from '@/hooks/use-dashboard-data'
 import { useAuth } from '@/hooks/use-auth'
 
@@ -36,6 +37,7 @@ export default function Index() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
+          <ActivePlansStatus isLoading={isLoading} data={data.activePlans} />
           <DashboardFinancial isLoading={isLoading} data={data} />
           <DashboardDemographics isLoading={isLoading} data={data} />
           <PatientsByPlan

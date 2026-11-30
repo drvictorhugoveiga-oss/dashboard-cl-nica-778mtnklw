@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-08-28T21:57:56.143Z",
+  "generatedAt": "2026-11-30T14:53:34.449Z",
   "collections": [
     {
       "name": "users",
@@ -982,9 +982,32 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "payment_method",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["avista_pix", "parcelado_cartao", "parcelado_pix"]
+        },
+        {
+          "name": "installments",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "patient_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "patients"
         }
       ],
-      "indexes": ["CREATE INDEX idx_revenue_date ON revenue (date)"]
+      "indexes": [
+        "CREATE INDEX idx_revenue_date ON revenue (date)",
+        "CREATE INDEX `idx_revenue_patient` ON `revenue` (patient_id)"
+      ]
     }
   ]
 }
