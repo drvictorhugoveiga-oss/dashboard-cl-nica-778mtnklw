@@ -34,25 +34,33 @@ const MONTHS = [
 export default function FinancasPage() {
   const { usuario } = useAuth()
   const isAdmin = usuario?.role === 'admin'
-  const [currentDate, setCurrentDate] = useState(() => new Date())
+  // Rascunho (o que o usuário está escolhendo) e competência aplicada (o que filtra os dados).
+  // A lista e os totais só atualizam quando o botão "Aplicar" é acionado.
+  const [draftDate, setDraftDate] = useState(() => new Date())
+  const [appliedDate, setAppliedDate] = useState(() => new Date())
 
   if (usuario && usuario.role !== 'admin') {
     return <Navigate to="/dashboard" replace />
   }
 
-  const period = format(currentDate, 'yyyy-MM')
-  const currentMonth = currentDate.getMonth()
-  const currentYear = currentDate.getFullYear()
+  const period = format(appliedDate, 'yyyy-MM')
+  const currentMonth = draftDate.getMonth()
+  const currentYear = draftDate.getFullYear()
 
   const handleMonthChange = (val: string) => {
-    setCurrentDate(setMonth(currentDate, parseInt(val, 10)))
+    setDraftDate(setMonth(draftDate, parseInt(val, 10)))
   }
 
   const handleYearChange = (val: string) => {
-    setCurrentDate(setYear(currentDate, parseInt(val, 10)))
+    setDraftDate(setYear(draftDate, parseInt(val, 10)))
+  }
+
+  const handleApply = () => {
+    setAppliedDate(draftDate)
   }
 
   const years = Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - 5 + i)
+  const periodLabel = format(appliedDate, 'MM/yyyy')
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-10 animate-fade-in-up">
@@ -64,18 +72,11 @@ export default function FinancasPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-card border rounded-md p-1 shadow-sm">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setCurrentDate(subMonths(currentDate, 1))}
-          >
-            <ChevronLeft className="size-4" />
-          </Button>
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row gap-4 items-center bg-card p-4 rounded-lg border border-border shadow-sm">
+          <div className="w-full sm:w-[180px]">
             <Select value={currentMonth.toString()} onValueChange={handleMonthChange}>
-              <SelectTrigger className="w-[120px] h-8 border-none shadow-none focus:ring-0">
-                <SelectValue />
+              <SelectTrigger aria-label="Mês">
+                <SelectValue placeholder="Mês" />
               </SelectTrigger>
               <SelectContent>
                 {MONTHS.map((m, i) => (
@@ -85,9 +86,12 @@ export default function FinancasPage() {
                 ))}
               </SelectContent>
             </Select>
+          </div>
+
+          <div className="w-full sm:w-[120px]">
             <Select value={currentYear.toString()} onValueChange={handleYearChange}>
-              <SelectTrigger className="w-[90px] h-8 border-none shadow-none focus:ring-0">
-                <SelectValue />
+              <SelectTrigger aria-label="Ano">
+                <SelectValue placeholder="Ano" />
               </SelectTrigger>
               <SelectContent>
                 {years.map((y) => (
@@ -98,15 +102,19 @@ export default function FinancasPage() {
               </SelectContent>
             </Select>
           </div>
+
           <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setCurrentDate(addMonths(currentDate, 1))}
+            onClick={handleApply}
+            className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90"
           >
-            <ChevronRight className="size-4" />
+            Aplicar
           </Button>
         </div>
       </div>
+
+      <p className="text-sm text-muted-foreground -mt-3 sm:text-right">
+        Competência exibida: <span className="font-medium text-foreground">{periodLabel}</span>
+      </p>
 
       <Tabs defaultValue="ganhos" className="w-full">
         <TabsList className="w-full justify-start border-b rounded-none h-auto p-0 bg-transparent overflow-x-auto overflow-y-hidden hide-scrollbar">
