@@ -75,6 +75,7 @@ export function RevenueList() {
               <TableHead>Data</TableHead>
               <TableHead>Descrição</TableHead>
               <TableHead>Categoria</TableHead>
+              <TableHead>Forma de pagamento</TableHead>
               <TableHead>Valor</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Ações</TableHead>
@@ -87,6 +88,13 @@ export function RevenueList() {
                 <TableCell className="font-medium">{item.description}</TableCell>
                 <TableCell>
                   <Badge variant="outline">{item.category}</Badge>
+                </TableCell>
+                <TableCell>
+                  {item.payment_method === 'parcelado'
+                    ? `Parcelado (${item.installments || 1}x) — ${
+                        item.payment_means === 'cartao' ? 'Cartão' : 'PIX'
+                      }`
+                    : 'À vista / PIX'}
                 </TableCell>
                 <TableCell>R$ {item.value.toFixed(2)}</TableCell>
                 <TableCell>
