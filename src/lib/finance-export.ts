@@ -88,10 +88,23 @@ function computeTotals(data: FinanceExportData) {
   const totalRevenue = data.revenues.reduce((s, r) => s + (r.value || 0), 0)
   const totalOperational = data.operationalCosts.reduce((s, c) => s + (c.cost_value || 0), 0)
   const totalProfessional = data.professionalCosts.reduce((s, c) => s + (c.cost_per_month || 0), 0)
+  // Discriminação de impostos: soma dos lançamentos com categoria "Impostos"
+  // (podem vir dos dois tipos de saída), espelhando o card "Total em Impostos" da aba.
+  const totalTaxes = [...data.operationalCosts, ...data.professionalCosts]
+    .filter((c) => (c.category || '') === 'Impostos')
+    .reduce(
+      (s, c) =>
+        s +
+        ('cost_value' in c
+          ? c.cost_value || 0
+          : (c as { cost_per_month?: number }).cost_per_month || 0),
+      0,
+    )
   return {
     totalRevenue,
     totalOperational,
     totalProfessional,
+    totalTaxes,
     balance: totalRevenue - totalOperational - totalProfessional,
   }
 }
@@ -167,6 +180,7 @@ export function exportToXlsx(data: FinanceExportData, period: ExportPeriod) {
     { Seção: 'Entradas', 'Valor (R$)': totals.totalRevenue },
     { Seção: 'Saídas — Custos Operacionais', 'Valor (R$)': totals.totalOperational },
     { Seção: 'Saídas — Custos de Profissionais', 'Valor (R$)': totals.totalProfessional },
+    { Seção: 'Saídas — Impostos (discriminação)', 'Valor (R$)': totals.totalTaxes },
     { Seção: 'Saídas — Total', 'Valor (R$)': totals.totalOperational + totals.totalProfessional },
     { Seção: 'Saldo (Entradas - Saídas)', 'Valor (R$)': totals.balance },
   ]
@@ -263,6 +277,7 @@ export function exportToPdf(data: FinanceExportData, period: ExportPeriod) {
       ['Total de Entradas', fmtBRL(totals.totalRevenue)],
       ['Saídas — Custos Operacionais', fmtBRL(totals.totalOperational)],
       ['Saídas — Custos de Profissionais', fmtBRL(totals.totalProfessional)],
+      ['Saídas — Impostos (discriminação)', fmtBRL(totals.totalTaxes)],
       ['Saídas — Total', fmtBRL(totals.totalOperational + totals.totalProfessional)],
       ['Saldo (Entradas - Saídas)', fmtBRL(totals.balance)],
     ],
