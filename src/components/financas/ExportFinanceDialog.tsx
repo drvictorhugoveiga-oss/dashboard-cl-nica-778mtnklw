@@ -108,8 +108,8 @@ export function ExportFinanceDialog({
         <DialogHeader>
           <DialogTitle>Exportar dados financeiros</DialogTitle>
           <DialogDescription>
-            Escolha o período e exporte os lançamentos de Ganhos, Custos Operacionais e Custos de
-            Profissionais para PDF ou Excel.
+            Escolha o período e exporte os lançamentos de Entradas e Saídas (custos operacionais e
+            de profissionais) para PDF ou Excel.
           </DialogDescription>
         </DialogHeader>
 

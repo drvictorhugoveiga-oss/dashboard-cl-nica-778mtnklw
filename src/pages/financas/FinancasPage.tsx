@@ -3,8 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { RevenueList } from './RevenueList'
-import { OperationalCostsList } from '@/components/financas/OperationalCostsList'
-import { ProfessionalCostsList } from './ProfessionalCostsList'
+import { SaidasList } from './SaidasList'
 import { format, addMonths, subMonths, setMonth, setYear } from 'date-fns'
 import { ChevronLeft, ChevronRight, Download, Tags } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -72,7 +71,7 @@ export default function FinancasPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Finanças</h1>
           <p className="text-muted-foreground mt-1">
-            Gestão centralizada de ganhos e custos da clínica.
+            Gestão centralizada de entradas e saídas da clínica.
           </p>
         </div>
 
@@ -142,40 +141,28 @@ export default function FinancasPage() {
         Competência exibida: <span className="font-medium text-foreground">{periodLabel}</span>
       </p>
 
-      <Tabs defaultValue="ganhos" className="w-full">
+      <Tabs defaultValue="entradas" className="w-full">
         <TabsList className="w-full justify-start border-b rounded-none h-auto p-0 bg-transparent overflow-x-auto overflow-y-hidden hide-scrollbar">
           <TabsTrigger
-            value="ganhos"
+            value="entradas"
             className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-2"
           >
-            Ganhos
+            Entradas
           </TabsTrigger>
           <TabsTrigger
-            value="custos-operacionais"
+            value="saidas"
             className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-2"
           >
-            Custos Operacionais
-          </TabsTrigger>
-          <TabsTrigger
-            value="custos-profissionais"
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-2"
-          >
-            Custos de Profissionais
+            Saídas
           </TabsTrigger>
         </TabsList>
 
         <div className="pt-6">
-          <TabsContent value="ganhos" className="m-0 focus-visible:outline-none">
+          <TabsContent value="entradas" className="m-0 focus-visible:outline-none">
             <RevenueList isAdmin={isAdmin} period={period} />
           </TabsContent>
-          <TabsContent value="custos-operacionais" className="m-0 focus-visible:outline-none">
-            <OperationalCostsList isAdmin={isAdmin} period={period} />
-          </TabsContent>
-          <TabsContent
-            value="custos-profissionais"
-            className="m-0 focus-visible:outline-none space-y-4"
-          >
-            <ProfessionalCostsList isAdmin={isAdmin} period={period} />
+          <TabsContent value="saidas" className="m-0 focus-visible:outline-none">
+            <SaidasList isAdmin={isAdmin} period={period} />
           </TabsContent>
         </div>
       </Tabs>

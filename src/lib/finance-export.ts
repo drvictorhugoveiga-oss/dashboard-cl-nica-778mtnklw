@@ -35,6 +35,7 @@ export interface FinanceExportData {
     cost_per_month: number
     date?: string
     description?: string
+    category?: string
     paid_status: boolean
     expand?: { professional_id?: { name?: string } }
   }>
@@ -96,6 +97,40 @@ function safeName(text: string) {
   return text.replace(/[^\w\s-]/g, '').replace(/\s+/g, '_')
 }
 
+type SaidasRow = {
+  Data: string
+  Tipo: 'Operacional' | 'Funcionário'
+  Descrição: string
+  Profissional: string
+  Categoria: string
+  'Valor (R$)': number
+  Status: string
+}
+
+function buildSaidasRows(data: FinanceExportData): SaidasRow[] {
+  // Saídas unificadas: operacionais (Tipo "Operacional") + profissionais (Tipo "Funcionário").
+  return [
+    ...data.operationalCosts.map((c) => ({
+      Data: dateOnly(c.date) ? format(new Date(dateOnly(c.date) + 'T12:00:00'), 'dd/MM/yyyy') : '',
+      Tipo: 'Operacional' as const,
+      Descrição: c.name || '',
+      Profissional: '',
+      Categoria: c.category || '',
+      'Valor (R$)': Number(c.cost_value || 0),
+      Status: c.paid_status ? 'Pago' : 'Pendente',
+    })),
+    ...data.professionalCosts.map((c) => ({
+      Data: dateOnly(c.date) ? format(new Date(dateOnly(c.date) + 'T12:00:00'), 'dd/MM/yyyy') : '',
+      Tipo: 'Funcionário' as const,
+      Descrição: c.description || '',
+      Profissional: c.expand?.professional_id?.name || 'Desconhecido',
+      Categoria: c.category || '',
+      'Valor (R$)': Number(c.cost_per_month || 0),
+      Status: c.paid_status ? 'Pago' : 'Pendente',
+    })),
+  ].sort((a, b) => (a.Data < b.Data ? 1 : a.Data > b.Data ? -1 : 0))
+}
+
 function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -119,29 +154,14 @@ export function exportToXlsx(data: FinanceExportData, period: ExportPeriod) {
     Status: r.received_status ? 'Recebido' : 'Pendente',
   }))
 
-  const opRows = data.operationalCosts.map((c) => ({
-    Data: dateOnly(c.date) ? format(new Date(dateOnly(c.date) + 'T12:00:00'), 'dd/MM/yyyy') : '',
-    Nome: c.name || '',
-    Categoria: c.category || '',
-    'Valor (R$)': Number(c.cost_value || 0),
-    Status: c.paid_status ? 'Pago' : 'Pendente',
-  }))
-
-  const profRows = data.professionalCosts.map((c) => ({
-    'Mês de referência': dateOnly(c.date)
-      ? format(new Date(dateOnly(c.date) + 'T12:00:00'), 'MM/yyyy')
-      : 'N/A',
-    Profissional: c.expand?.professional_id?.name || 'Desconhecido',
-    Descrição: c.description || '',
-    'Valor mensal (R$)': Number(c.cost_per_month || 0),
-    Status: c.paid_status ? 'Pago' : 'Pendente',
-  }))
+  const saidasRows = buildSaidasRows(data)
 
   const summary = [
-    { Seção: 'Ganhos', 'Valor (R$)': totals.totalRevenue },
-    { Seção: 'Custos Operacionais', 'Valor (R$)': totals.totalOperational },
-    { Seção: 'Custos de Profissionais', 'Valor (R$)': totals.totalProfessional },
-    { Seção: 'Saldo (Ganhos - Custos)', 'Valor (R$)': totals.balance },
+    { Seção: 'Entradas', 'Valor (R$)': totals.totalRevenue },
+    { Seção: 'Saídas — Custos Operacionais', 'Valor (R$)': totals.totalOperational },
+    { Seção: 'Saídas — Custos de Profissionais', 'Valor (R$)': totals.totalProfessional },
+    { Seção: 'Saídas — Total', 'Valor (R$)': totals.totalOperational + totals.totalProfessional },
+    { Seção: 'Saldo (Entradas - Saídas)', 'Valor (R$)': totals.balance },
   ]
 
   const wb = XLSX.utils.book_new()
@@ -172,39 +192,33 @@ export function exportToXlsx(data: FinanceExportData, period: ExportPeriod) {
     { wch: 14 },
     { wch: 12 },
   ]
-  XLSX.utils.book_append_sheet(wb, revenueSheet, 'Ganhos')
+  XLSX.utils.book_append_sheet(wb, revenueSheet, 'Entradas')
 
-  const opSheet = XLSX.utils.json_to_sheet(
-    opRows.length
-      ? opRows
+  const saidasSheet = XLSX.utils.json_to_sheet(
+    saidasRows.length
+      ? saidasRows
       : [
           {
             Data: '',
-            Nome: 'Nenhum registro no período',
+            Tipo: '',
+            Descrição: 'Nenhum registro no período',
+            Profissional: '',
             Categoria: '',
             'Valor (R$)': 0,
             Status: '',
           },
         ],
   )
-  opSheet['!cols'] = [{ wch: 12 }, { wch: 36 }, { wch: 14 }, { wch: 14 }, { wch: 12 }]
-  XLSX.utils.book_append_sheet(wb, opSheet, 'Custos Operacionais')
-
-  const profSheet = XLSX.utils.json_to_sheet(
-    profRows.length
-      ? profRows
-      : [
-          {
-            'Mês de referência': '',
-            Profissional: 'Nenhum registro no período',
-            Descrição: '',
-            'Valor mensal (R$)': 0,
-            Status: '',
-          },
-        ],
-  )
-  profSheet['!cols'] = [{ wch: 16 }, { wch: 28 }, { wch: 36 }, { wch: 16 }, { wch: 12 }]
-  XLSX.utils.book_append_sheet(wb, profSheet, 'Custos Profissionais')
+  saidasSheet['!cols'] = [
+    { wch: 12 },
+    { wch: 14 },
+    { wch: 36 },
+    { wch: 28 },
+    { wch: 14 },
+    { wch: 14 },
+    { wch: 12 },
+  ]
+  XLSX.utils.book_append_sheet(wb, saidasSheet, 'Saídas')
 
   const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' })
   download(
@@ -215,6 +229,7 @@ export function exportToXlsx(data: FinanceExportData, period: ExportPeriod) {
 
 export function exportToPdf(data: FinanceExportData, period: ExportPeriod) {
   const totals = computeTotals(data)
+  const saidasRows = buildSaidasRows(data)
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
   const pageWidth = doc.internal.pageSize.getWidth()
 
@@ -235,10 +250,11 @@ export function exportToPdf(data: FinanceExportData, period: ExportPeriod) {
     startY: 92,
     head: [['Resumo', 'Valor']],
     body: [
-      ['Total de Ganhos', fmtBRL(totals.totalRevenue)],
-      ['Total Custos Operacionais', fmtBRL(totals.totalOperational)],
-      ['Total Custos de Profissionais', fmtBRL(totals.totalProfessional)],
-      ['Saldo (Ganhos - Custos)', fmtBRL(totals.balance)],
+      ['Total de Entradas', fmtBRL(totals.totalRevenue)],
+      ['Saídas — Custos Operacionais', fmtBRL(totals.totalOperational)],
+      ['Saídas — Custos de Profissionais', fmtBRL(totals.totalProfessional)],
+      ['Saídas — Total', fmtBRL(totals.totalOperational + totals.totalProfessional)],
+      ['Saldo (Entradas - Saídas)', fmtBRL(totals.balance)],
     ],
     theme: 'grid',
     headStyles: { fillColor: [41, 128, 185] },
@@ -263,34 +279,20 @@ export function exportToPdf(data: FinanceExportData, period: ExportPeriod) {
   })
 
   autoTable(doc, {
-    head: [['Data', 'Nome', 'Categoria', 'Valor', 'Status']],
-    body: data.operationalCosts.length
-      ? data.operationalCosts.map((c) => [
-          dateOnly(c.date) ? format(new Date(dateOnly(c.date) + 'T12:00:00'), 'dd/MM/yyyy') : '',
-          c.name || '',
-          c.category || '',
-          fmtBRL(c.cost_value || 0),
-          c.paid_status ? 'Pago' : 'Pendente',
+    head: [['Data', 'Tipo', 'Descrição', 'Profissional', 'Categoria', 'Valor', 'Status']],
+    body: saidasRows.length
+      ? saidasRows.map((r) => [
+          r.Data,
+          r.Tipo,
+          r.Descrição,
+          r.Profissional,
+          r.Categoria,
+          fmtBRL(r['Valor (R$)']),
+          r.Status,
         ])
-      : [['', 'Nenhum registro no período', '', '', '']],
+      : [['', '', 'Nenhum registro no período', '', '', '', '']],
     theme: 'striped',
     headStyles: { fillColor: [230, 126, 34] },
-    styles: { fontSize: 8 },
-  })
-
-  autoTable(doc, {
-    head: [['Mês Ref.', 'Profissional', 'Descrição', 'Valor mensal', 'Status']],
-    body: data.professionalCosts.length
-      ? data.professionalCosts.map((c) => [
-          dateOnly(c.date) ? format(new Date(dateOnly(c.date) + 'T12:00:00'), 'MM/yyyy') : 'N/A',
-          c.expand?.professional_id?.name || 'Desconhecido',
-          c.description || '',
-          fmtBRL(c.cost_per_month || 0),
-          c.paid_status ? 'Pago' : 'Pendente',
-        ])
-      : [['', 'Nenhum registro no período', '', '', '']],
-    theme: 'striped',
-    headStyles: { fillColor: [142, 68, 173] },
     styles: { fontSize: 8 },
   })
 
