@@ -6,8 +6,9 @@ import { RevenueList } from './RevenueList'
 import { OperationalCostsList } from '@/components/financas/OperationalCostsList'
 import { ProfessionalCostsList } from './ProfessionalCostsList'
 import { format, addMonths, subMonths, setMonth, setYear } from 'date-fns'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ExportFinanceDialog } from '@/components/financas/ExportFinanceDialog'
 import {
   Select,
   SelectContent,
@@ -38,6 +39,7 @@ export default function FinancasPage() {
   // A lista e os totais só atualizam quando o botão "Aplicar" é acionado.
   const [draftDate, setDraftDate] = useState(() => new Date())
   const [appliedDate, setAppliedDate] = useState(() => new Date())
+  const [exportOpen, setExportOpen] = useState(false)
 
   if (usuario && usuario.role !== 'admin') {
     return <Navigate to="/dashboard" replace />
@@ -109,6 +111,16 @@ export default function FinancasPage() {
           >
             Aplicar
           </Button>
+
+          <Button
+            variant="outline"
+            className="w-full sm:w-auto"
+            onClick={() => setExportOpen(true)}
+            aria-label="Exportar dados financeiros"
+          >
+            <Download className="size-4 mr-2" aria-hidden="true" />
+            Exportar
+          </Button>
         </div>
       </div>
 
@@ -153,6 +165,8 @@ export default function FinancasPage() {
           </TabsContent>
         </div>
       </Tabs>
+
+      <ExportFinanceDialog open={exportOpen} onOpenChange={setExportOpen} />
     </div>
   )
 }
