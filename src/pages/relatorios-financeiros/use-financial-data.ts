@@ -2,6 +2,12 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { startOfMonth, endOfMonth, subMonths, eachMonthOfInterval } from 'date-fns'
 import pb from '@/lib/pocketbase/client'
 import { useRealtime } from '@/hooks/use-realtime'
+import {
+  getPresumptionRate,
+  savePresumptionRate,
+  DEFAULT_PRESUMPTION_RATE,
+} from '@/services/presumption_rate'
+import { computeLucroReal, computeLucroPresumido } from '@/lib/tax-regimes'
 
 export type ViewType = 'general' | 'monthly'
 
@@ -29,6 +35,8 @@ export function useFinancialData(month: number, year: number) {
   } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
+  const [presumptionRate, setPresumptionRateState] = useState(DEFAULT_PRESUMPTION_RATE)
+  const [savingRate, setSavingRate] = useState(false)
 
   const fetchData = useCallback(async () => {
     try {
@@ -51,6 +59,23 @@ export function useFinancialData(month: number, year: number) {
   useEffect(() => {
     fetchData()
   }, [fetchData])
+
+  useEffect(() => {
+    getPresumptionRate().then(setPresumptionRateState)
+  }, [])
+
+  const setPresumptionRate = useCallback(async (rate: number) => {
+    setSavingRate(true)
+    try {
+      await savePresumptionRate(rate)
+      setPresumptionRateState(rate)
+    } catch (err) {
+      console.error('Erro ao salvar percentual de presunção:', err)
+      throw err
+    } finally {
+      setSavingRate(false)
+    }
+  }, [])
 
   useRealtime('revenue', fetchData)
   useRealtime('operational_costs', fetchData)
@@ -141,6 +166,12 @@ export function useFinancialData(month: number, year: number) {
     const totalOpLosses = filteredOpCosts.reduce((sum, c) => sum + c.cost_value, 0)
     const totalLosses = totalProfLosses + totalOpLosses
 
+    // Impostos efetivamente lançados no mês = saídas operacionais com categoria "Impostos"
+    const taxesPaid = filteredOpCosts
+      .filter((c) => (c.category || '').trim().toLowerCase() === 'impostos')
+      .reduce((sum, c) => sum + c.cost_value, 0)
+    const otherOpCosts = totalOpLosses - taxesPaid
+
     const gainsVsLosses = [
       { name: 'Ganhos', value: totalGains, fill: '#22c55e' },
       { name: 'Perdas', value: totalLosses, fill: '#ef4444' },
@@ -157,6 +188,16 @@ export function useFinancialData(month: number, year: number) {
       netMargin: totalGains > 0 ? ((totalGains - totalLosses) / totalGains) * 100 : 0,
       netProfit: totalGains - totalLosses,
     }
+
+    // Lucro Real: receita − todos os custos − impostos efetivamente lançados no mês
+    const lucroReal = computeLucroReal(totalGains, otherOpCosts, totalProfLosses, taxesPaid)
+    // Lucro Presumido (simulação) com o percentual de presunção configurado
+    const lucroPresumido = computeLucroPresumido(
+      totalGains,
+      otherOpCosts,
+      totalProfLosses,
+      presumptionRate,
+    )
 
     // Monthly View Logic
     const monthlyData = months.map((m) => {
@@ -223,10 +264,20 @@ export function useFinancialData(month: number, year: number) {
       ...general,
       general,
       monthly,
+      lucroReal,
+      lucroPresumido,
       startDate: start,
       endDate: end,
     }
-  }, [data, month, year])
+  }, [data, month, year, presumptionRate])
 
-  return { computed, loading, error, refetch: fetchData }
+  return {
+    computed,
+    loading,
+    error,
+    refetch: fetchData,
+    presumptionRate,
+    setPresumptionRate,
+    savingRate,
+  }
 }

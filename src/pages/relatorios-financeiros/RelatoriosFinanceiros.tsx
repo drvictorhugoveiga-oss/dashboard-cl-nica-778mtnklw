@@ -17,6 +17,7 @@ import { useFinancialData, MONTHS } from './use-financial-data'
 import { SummaryCards } from './SummaryCards'
 import { ChartsSection } from './ChartsSection'
 import { TablesSection } from './TablesSection'
+import { LucroComparativoSection } from './LucroComparativoSection'
 
 export function RelatoriosFinanceiros() {
   const { usuario } = useAuth()
@@ -28,7 +29,8 @@ export function RelatoriosFinanceiros() {
   const [appliedMonth, setAppliedMonth] = useState(now.getMonth())
   const [appliedYear, setAppliedYear] = useState(now.getFullYear())
 
-  const { computed, loading, error, refetch } = useFinancialData(appliedMonth, appliedYear)
+  const { computed, loading, error, refetch, presumptionRate, setPresumptionRate, savingRate } =
+    useFinancialData(appliedMonth, appliedYear)
 
   const handleApply = () => {
     setAppliedMonth(parseInt(selectedMonth, 10))
@@ -161,6 +163,12 @@ export function RelatoriosFinanceiros() {
         computed && (
           <>
             <SummaryCards data={computed} />
+            <LucroComparativoSection
+              data={computed}
+              presumptionRate={presumptionRate}
+              onSaveRate={setPresumptionRate}
+              savingRate={savingRate}
+            />
             <ChartsSection data={computed} />
             <TablesSection data={computed} />
           </>

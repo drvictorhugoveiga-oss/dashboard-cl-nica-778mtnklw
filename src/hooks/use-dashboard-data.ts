@@ -12,6 +12,8 @@ import {
   eachMonthOfInterval,
   endOfMonth,
 } from 'date-fns'
+import { getPresumptionRate, DEFAULT_PRESUMPTION_RATE } from '@/services/presumption_rate'
+import { computeLucroReal, computeLucroPresumido } from '@/lib/tax-regimes'
 
 export interface PlanStats {
   plan: string
@@ -88,6 +90,8 @@ export interface DashboardData {
   monthlyConsultations: number
   consultationsByProfessional: { name: string; count: number }[]
   activePlans: ActivePlanRow[]
+  lucroReal: ReturnType<typeof computeLucroReal>
+  lucroPresumido: ReturnType<typeof computeLucroPresumido>
 }
 
 interface RevenueLike {
@@ -179,12 +183,31 @@ export function useDashboardData() {
     financialTimeline: [],
     monthlyConsultations: 0,
     consultationsByProfessional: [],
+    lucroReal: {
+      grossRevenue: 0,
+      totalCosts: 0,
+      taxesPaid: 0,
+      realProfit: 0,
+    },
+    lucroPresumido: {
+      grossRevenue: 0,
+      totalCosts: 0,
+      presumptionRate: DEFAULT_PRESUMPTION_RATE,
+      taxableBase: 0,
+      irpj: 0,
+      csll: 0,
+      totalPresumedTaxes: 0,
+      presumedProfit: 0,
+    },
   })
   const [isLoading, setIsLoading] = useState(true)
+  const [presumptionRate, setPresumptionRateState] = useState(DEFAULT_PRESUMPTION_RATE)
   const { toast } = useToast()
 
   const fetchData = useCallback(async () => {
     try {
+      const rate = await getPresumptionRate()
+      setPresumptionRateState(rate)
       let costsPromise = Promise.resolve<any[]>([])
       let opCostsPromise = Promise.resolve<any[]>([])
       let revenuePromise = Promise.resolve<any[]>([])
@@ -255,6 +278,25 @@ export function useDashboardData() {
 
       const netProfit = grossRevenue - professionalCosts - thisMonthOpCosts
       const netMargin = grossRevenue > 0 ? (netProfit / grossRevenue) * 100 : 0
+
+      // Impostos efetivamente lançados no mês = saídas operacionais com categoria "Impostos"
+      const taxesPaid = opCosts
+        .filter((c) => isDateInCurrentMonth(c.date))
+        .filter((c) => (c.category || '').trim().toLowerCase() === 'impostos')
+        .reduce((sum, c) => sum + c.cost_value, 0)
+
+      const lucroReal = computeLucroReal(
+        grossRevenue,
+        thisMonthOpCosts - taxesPaid,
+        professionalCosts,
+        taxesPaid,
+      )
+      const lucroPresumido = computeLucroPresumido(
+        grossRevenue,
+        thisMonthOpCosts - taxesPaid,
+        professionalCosts,
+        rate,
+      )
 
       const activePlans = computeActivePlans(plans, activePatients, revenues)
 
@@ -432,6 +474,8 @@ export function useDashboardData() {
         monthlyConsultations,
         consultationsByProfessional,
         activePlans,
+        lucroReal,
+        lucroPresumido,
       })
     } catch (err) {
       console.error(err)

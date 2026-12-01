@@ -7,6 +7,7 @@ import { DashboardDemographics } from '@/components/dashboard/DashboardDemograph
 import { DashboardFinancial } from '@/components/dashboard/DashboardFinancial'
 import { DashboardConsultations } from '@/components/dashboard/DashboardConsultations'
 import { ActivePlansStatus } from '@/components/dashboard/ActivePlansStatus'
+import { DashboardLucroComparativo } from '@/components/dashboard/DashboardLucroComparativo'
 import { useDashboardData } from '@/hooks/use-dashboard-data'
 import { useAuth } from '@/hooks/use-auth'
 
@@ -37,6 +38,7 @@ export default function Index() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
+          <DashboardLucroComparativo isLoading={isLoading} data={data} />
           <ActivePlansStatus isLoading={isLoading} data={data.activePlans} />
           <DashboardFinancial isLoading={isLoading} data={data} />
           <DashboardDemographics isLoading={isLoading} data={data} />
