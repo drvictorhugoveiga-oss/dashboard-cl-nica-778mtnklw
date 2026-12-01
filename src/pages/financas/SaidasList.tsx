@@ -36,8 +36,7 @@ import pb from '@/lib/pocketbase/client'
 import { useRealtime } from '@/hooks/use-realtime'
 import { getSystemConfig, updateSystemConfig, SystemConfig } from '@/services/system_config'
 import { CategoryPieChart } from '@/components/financas/CategoryPieChart'
-import { OperationalCostsDialog } from '@/components/financas/OperationalCostsDialog'
-import { ProfessionalCostsDialog } from '@/components/financas/ProfessionalCostsDialog'
+import { SaidaDialog } from '@/components/financas/SaidaDialog'
 import { useToast } from '@/hooks/use-toast'
 
 const formatCurrency = (val: number) =>
@@ -60,6 +59,7 @@ interface UnifiedCost {
   pixKey?: string
   cost_per_month?: number
   description?: string
+  notes?: string
   category: string
   paid_status: boolean
   raw: any
@@ -140,6 +140,7 @@ export function SaidasList({ isAdmin, period }: { isAdmin?: boolean; period?: st
           name: item.name,
           cost_value: item.cost_value || 0,
           description: item.description || '',
+          notes: item.notes || '',
           category: item.category || 'Outros',
           paid_status: !!item.paid_status,
           raw: item,
@@ -155,6 +156,7 @@ export function SaidasList({ isAdmin, period }: { isAdmin?: boolean; period?: st
           pixKey: item.expand?.professional_id?.pix_key || '',
           cost_per_month: item.cost_per_month || 0,
           description: item.description || '',
+          notes: item.notes || '',
           category: item.category || 'Outros',
           paid_status: !!item.paid_status,
           raw: item,
@@ -480,23 +482,17 @@ export function SaidasList({ isAdmin, period }: { isAdmin?: boolean; period?: st
               </CardDescription>
             </div>
             {isAdmin !== false && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button size="sm" className="h-8">
-                    <Plus className="size-4 mr-1.5" /> Novo Lançamento
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => openNewDialog('operational')}>
-                    <Building2 className="size-4 mr-2" aria-hidden="true" />
-                    Gasto operacional
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => openNewDialog('professional')}>
-                    <Users className="size-4 mr-2" aria-hidden="true" />
-                    Custo com profissional
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Button
+                size="sm"
+                className="h-8"
+                onClick={() => {
+                  setEditingItem(null)
+                  setDialogType('operational')
+                  setDialogOpen(true)
+                }}
+              >
+                <Plus className="size-4 mr-1.5" /> Novo Lançamento
+              </Button>
             )}
           </CardHeader>
           <CardContent className="space-y-4">
@@ -591,6 +587,11 @@ export function SaidasList({ isAdmin, period }: { isAdmin?: boolean; period?: st
                               {item.description}
                             </div>
                           )}
+                          {item.notes && (
+                            <div className="text-[11px] text-muted-foreground italic mt-0.5">
+                              Obs.: {item.notes}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell>
                           <Badge
@@ -669,16 +670,13 @@ export function SaidasList({ isAdmin, period }: { isAdmin?: boolean; period?: st
         </Card>
       </div>
 
-      {/* Formulários: cada tipo mantém sua estrutura e campos */}
-      {dialogType === 'operational' ? (
-        <OperationalCostsDialog open={dialogOpen} onOpenChange={setDialogOpen} item={editingItem} />
-      ) : (
-        <ProfessionalCostsDialog
-          open={dialogOpen}
-          onOpenChange={setDialogOpen}
-          item={editingItem}
-        />
-      )}
+      {/* Formulário unificado: adapta os campos conforme o tipo escolhido */}
+      <SaidaDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        item={editingItem}
+        defaultKind={dialogType}
+      />
     </div>
   )
 }

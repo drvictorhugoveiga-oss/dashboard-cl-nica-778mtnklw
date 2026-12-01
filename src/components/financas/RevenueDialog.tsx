@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
   SelectContent,
@@ -69,6 +70,7 @@ export function RevenueDialog({
     payment_method: '' as PaymentMethod | '',
     installments: '',
     patient_id: '',
+    notes: '',
   })
   const [patients, setPatients] = useState<PatientOption[]>([])
   const [loading, setLoading] = useState(false)
@@ -101,6 +103,7 @@ export function RevenueDialog({
         payment_method: (item.payment_method as PaymentMethod) || '',
         installments: item.installments ? String(item.installments) : '',
         patient_id: item.patient_id || '',
+        notes: item.notes || '',
       })
     } else {
       setFormData({
@@ -112,6 +115,7 @@ export function RevenueDialog({
         payment_method: '',
         installments: '',
         patient_id: '',
+        notes: '',
       })
     }
     setInstallmentsError('')
@@ -167,6 +171,7 @@ export function RevenueDialog({
       if (isPlanCategory && formData.patient_id) {
         data.patient_id = formData.patient_id
       }
+      data.notes = formData.notes
 
       if (item) {
         await pb.collection('revenue').update(item.id, data)
@@ -316,6 +321,17 @@ export function RevenueDialog({
               {installmentsError && <p className="text-sm text-destructive">{installmentsError}</p>}
             </div>
           )}
+
+          <div className="space-y-2">
+            <Label htmlFor="revenue-notes">Observações</Label>
+            <Textarea
+              id="revenue-notes"
+              rows={3}
+              placeholder="Anotações livres sobre este lançamento..."
+              value={formData.notes}
+              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+            />
+          </div>
 
           <div className="flex items-center space-x-2 pt-2">
             <Switch

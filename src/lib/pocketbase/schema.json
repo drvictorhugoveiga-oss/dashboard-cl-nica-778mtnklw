@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T13:24:25.559Z",
+  "generatedAt": "2026-12-01T13:57:57.777Z",
   "collections": [
     {
       "name": "users",
@@ -392,6 +392,12 @@
         },
         {
           "name": "category",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
           "type": "text",
           "required": false,
           "system": false
@@ -872,6 +878,12 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_operational_costs_date ON operational_costs (date)"]
@@ -994,6 +1006,12 @@
         },
         {
           "name": "category",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
           "type": "text",
           "required": false,
           "system": false

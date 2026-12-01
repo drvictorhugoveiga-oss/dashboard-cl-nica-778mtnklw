@@ -20,6 +20,7 @@ export interface FinanceExportData {
     received_status: boolean
     payment_method?: string | ''
     installments?: number
+    notes?: string
   }>
   operationalCosts: Array<{
     id: string
@@ -28,6 +29,7 @@ export interface FinanceExportData {
     date: string
     category: string
     paid_status: boolean
+    notes?: string
   }>
   professionalCosts: Array<{
     id: string
@@ -37,6 +39,7 @@ export interface FinanceExportData {
     description?: string
     category?: string
     paid_status: boolean
+    notes?: string
     expand?: { professional_id?: { name?: string } }
   }>
 }
@@ -105,6 +108,7 @@ type SaidasRow = {
   Categoria: string
   'Valor (R$)': number
   Status: string
+  Observações: string
 }
 
 function buildSaidasRows(data: FinanceExportData): SaidasRow[] {
@@ -118,6 +122,7 @@ function buildSaidasRows(data: FinanceExportData): SaidasRow[] {
       Categoria: c.category || '',
       'Valor (R$)': Number(c.cost_value || 0),
       Status: c.paid_status ? 'Pago' : 'Pendente',
+      Observações: c.notes || '',
     })),
     ...data.professionalCosts.map((c) => ({
       Data: dateOnly(c.date) ? format(new Date(dateOnly(c.date) + 'T12:00:00'), 'dd/MM/yyyy') : '',
@@ -127,6 +132,7 @@ function buildSaidasRows(data: FinanceExportData): SaidasRow[] {
       Categoria: c.category || '',
       'Valor (R$)': Number(c.cost_per_month || 0),
       Status: c.paid_status ? 'Pago' : 'Pendente',
+      Observações: c.notes || '',
     })),
   ].sort((a, b) => (a.Data < b.Data ? 1 : a.Data > b.Data ? -1 : 0))
 }
@@ -152,6 +158,7 @@ export function exportToXlsx(data: FinanceExportData, period: ExportPeriod) {
     'Forma de pagamento': paymentLabel(r.payment_method, r.installments) || '—',
     'Valor (R$)': Number(r.value || 0),
     Status: r.received_status ? 'Recebido' : 'Pendente',
+    Observações: r.notes || '',
   }))
 
   const saidasRows = buildSaidasRows(data)
@@ -181,6 +188,7 @@ export function exportToXlsx(data: FinanceExportData, period: ExportPeriod) {
             'Forma de pagamento': '',
             'Valor (R$)': 0,
             Status: '',
+            Observações: '',
           },
         ],
   )
@@ -206,6 +214,7 @@ export function exportToXlsx(data: FinanceExportData, period: ExportPeriod) {
             Categoria: '',
             'Valor (R$)': 0,
             Status: '',
+            Observações: '',
           },
         ],
   )
@@ -217,6 +226,7 @@ export function exportToXlsx(data: FinanceExportData, period: ExportPeriod) {
     { wch: 14 },
     { wch: 14 },
     { wch: 12 },
+    { wch: 30 },
   ]
   XLSX.utils.book_append_sheet(wb, saidasSheet, 'Saídas')
 
@@ -271,15 +281,18 @@ export function exportToPdf(data: FinanceExportData, period: ExportPeriod) {
           paymentLabel(r.payment_method, r.installments) || '—',
           fmtBRL(r.value || 0),
           r.received_status ? 'Recebido' : 'Pendente',
+          r.notes || '',
         ])
-      : [['', 'Nenhum registro no período', '', '', '', '']],
+      : [['', 'Nenhum registro no período', '', '', '', '', '']],
     theme: 'striped',
     headStyles: { fillColor: [39, 174, 96] },
     styles: { fontSize: 8 },
   })
 
   autoTable(doc, {
-    head: [['Data', 'Tipo', 'Descrição', 'Profissional', 'Categoria', 'Valor', 'Status']],
+    head: [
+      ['Data', 'Tipo', 'Descrição', 'Profissional', 'Categoria', 'Valor', 'Status', 'Observações'],
+    ],
     body: saidasRows.length
       ? saidasRows.map((r) => [
           r.Data,
@@ -289,8 +302,9 @@ export function exportToPdf(data: FinanceExportData, period: ExportPeriod) {
           r.Categoria,
           fmtBRL(r['Valor (R$)']),
           r.Status,
+          r.Observações,
         ])
-      : [['', '', 'Nenhum registro no período', '', '', '', '']],
+      : [['', '', 'Nenhum registro no período', '', '', '', '', '']],
     theme: 'striped',
     headStyles: { fillColor: [230, 126, 34] },
     styles: { fontSize: 8 },

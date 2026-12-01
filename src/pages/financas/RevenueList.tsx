@@ -143,7 +143,14 @@ export function RevenueList({ isAdmin, period }: { isAdmin?: boolean; period?: s
                       <TableCell>
                         {item.date ? format(new Date(item.date), 'dd/MM/yyyy') : '-'}
                       </TableCell>
-                      <TableCell className="font-medium">{item.description}</TableCell>
+                      <TableCell className="font-medium">
+                        {item.description}
+                        {item.notes && (
+                          <div className="text-[11px] text-muted-foreground italic mt-0.5">
+                            Obs.: {item.notes}
+                          </div>
+                        )}
+                      </TableCell>
                       <TableCell>
                         <Badge variant="outline">{item.category}</Badge>
                       </TableCell>
