@@ -13,6 +13,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
   SelectContent,
@@ -41,6 +42,7 @@ const formSchema = z.object({
   gender: z.enum(['male', 'female', 'other']).optional(),
   contract_start: z.string().min(1, 'Data de início é obrigatória'),
   contract_end: z.string().optional(),
+  notes: z.string().max(20000).optional(),
 })
 
 type Props = {
@@ -67,6 +69,7 @@ export function PatientFormModal({ isOpen, onClose, patient, plans, onSuccess }:
       status: 'active',
       contract_start: '',
       contract_end: '',
+      notes: '',
     },
   })
 
@@ -83,6 +86,7 @@ export function PatientFormModal({ isOpen, onClose, patient, plans, onSuccess }:
         gender: patient.gender,
         contract_start: patient.contract_start ? patient.contract_start.substring(0, 10) : '',
         contract_end: patient.contract_end ? patient.contract_end.substring(0, 10) : '',
+        notes: patient.notes || '',
       })
     } else {
       form.reset({
@@ -95,6 +99,7 @@ export function PatientFormModal({ isOpen, onClose, patient, plans, onSuccess }:
         gender: undefined,
         contract_start: format(new Date(), 'yyyy-MM-dd'),
         contract_end: '',
+        notes: '',
       })
     }
   }, [patient, form, isOpen])
@@ -365,6 +370,27 @@ export function PatientFormModal({ isOpen, onClose, patient, plans, onSuccess }:
                 )}
               />
             </div>
+            <FormField
+              control={form.control}
+              name="notes"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-sm font-medium">
+                    Descrições / Observações (Opcional)
+                  </FormLabel>
+                  <FormControl>
+                    <Textarea
+                      rows={4}
+                      placeholder="Observações livres sobre o paciente..."
+                      {...field}
+                      disabled={isInactive}
+                      value={field.value || ''}
+                    />
+                  </FormControl>
+                  <FormMessage className="text-xs text-destructive" />
+                </FormItem>
+              )}
+            />
             <div className="flex justify-end gap-3 pt-4 border-t border-border">
               <Button type="button" variant="secondary" onClick={onClose} className="rounded-[8px]">
                 Cancelar

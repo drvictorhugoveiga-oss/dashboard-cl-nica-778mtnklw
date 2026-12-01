@@ -13,6 +13,7 @@ export interface Patient {
   contract_start?: string
   contract_end?: string
   gender?: 'male' | 'female' | 'other'
+  notes?: string
   user_id?: string
   created: string
   updated: string
@@ -31,6 +32,7 @@ export type PatientFormData = {
   gender?: 'male' | 'female' | 'other'
   contract_start: string
   contract_end?: string
+  notes?: string
 }
 
 export const getPatients = async () => {

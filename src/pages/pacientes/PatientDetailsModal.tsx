@@ -134,6 +134,13 @@ export function PatientDetailsModal({ isOpen, onClose, patient }: Props) {
                     : '-'}
             </span>
           </div>
+
+          {patient.notes && (
+            <div className="pt-2 border-t border-border">
+              <p className="font-semibold text-muted-foreground mb-1">Descrições / Observações:</p>
+              <p className="whitespace-pre-wrap">{patient.notes}</p>
+            </div>
+          )}
         </div>
         <DialogFooter className="border-t border-border pt-4 flex sm:justify-between items-center gap-2">
           <Button

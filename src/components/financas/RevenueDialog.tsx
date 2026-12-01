@@ -20,7 +20,8 @@ import { Switch } from '@/components/ui/switch'
 import pb from '@/lib/pocketbase/client'
 import { useToast } from '@/hooks/use-toast'
 import { useFinanceCategories } from '@/hooks/useFinanceCategories'
-import type { PaymentMethod } from '@/services/revenue'
+import { createSubsequentInstallments } from '@/lib/installments'
+import type { PaymentMethod, Revenue } from '@/services/revenue'
 
 export const PAYMENT_METHOD_OPTIONS: {
   value: PaymentMethod
@@ -77,6 +78,12 @@ export function RevenueDialog({
   const [installmentsError, setInstallmentsError] = useState('')
   const { toast } = useToast()
   const { byKind } = useFinanceCategories()
+  const isEditing = !!item
+  // Em edição: só permite dividir em parcelas se o lançamento ainda for único (1/1).
+  // Grupos que já possuem parcelas subsequentes não são re-divididos.
+  const canSplitInEdit =
+    isEditing && (Number(item?.installments) || 1) <= 1 && (Number(item?.installment_no) || 1) <= 1
+  const splitAllowed = !isEditing || canSplitInEdit
 
   // Opções vindas da coleção de categorias (admin gerencia pelo botão "Categorias").
   // Se o lançamento em edição usa uma categoria que saiu da lista, ela é mantida como opção
@@ -88,7 +95,8 @@ export function RevenueDialog({
   if (categoryOptions.length === 0) categoryOptions.push('Outros')
 
   const isParcelado =
-    formData.payment_method === 'parcelado_cartao' || formData.payment_method === 'parcelado_pix'
+    splitAllowed &&
+    (formData.payment_method === 'parcelado_cartao' || formData.payment_method === 'parcelado_pix')
   const isPlanCategory = formData.category === 'Planos'
 
   useEffect(() => {
@@ -153,6 +161,8 @@ export function RevenueDialog({
 
     setLoading(true)
     try {
+      const shouldSplit = splitAllowed && isParcelado && parseInt(formData.installments, 10) > 1
+
       const data: Record<string, any> = {
         description: formData.description,
         value: parseFloat(formData.value),
@@ -162,11 +172,8 @@ export function RevenueDialog({
       }
       if (formData.payment_method) {
         data.payment_method = formData.payment_method
-        if (isParcelado) {
-          data.installments = parseInt(formData.installments, 10)
-        } else {
-          data.installments = 1
-        }
+        // Parcelado guarda o nº total de parcelas; à vista fica como 1.
+        data.installments = shouldSplit ? parseInt(formData.installments, 10) : 1
       }
       if (isPlanCategory && formData.patient_id) {
         data.patient_id = formData.patient_id
@@ -175,9 +182,48 @@ export function RevenueDialog({
 
       if (item) {
         await pb.collection('revenue').update(item.id, data)
+        if (shouldSplit) {
+          // Lançamento único virou parcelado: cria as parcelas dos meses seguintes.
+          await createSubsequentInstallments({
+            group: {
+              id: item.id,
+              group_id: item.group_id || item.id,
+              total: parseInt(formData.installments, 10),
+            },
+            first: {
+              value: data.value,
+              date: data.date,
+              description: formData.description,
+              category: formData.category,
+              payment_method: formData.payment_method as PaymentMethod,
+              patient_id: isPlanCategory ? formData.patient_id : '',
+              notes: formData.notes || '',
+            },
+          })
+        }
         toast({ title: 'Atualizado com sucesso' })
       } else {
-        await pb.collection('revenue').create(data)
+        const created = (await pb.collection('revenue').create(data)) as Revenue
+        if (shouldSplit) {
+          // Entrada parcelada: cria automaticamente as parcelas subsequentes (pendentes),
+          // cada uma no seu mês de competência.
+          await createSubsequentInstallments({
+            group: {
+              id: created.id,
+              group_id: created.group_id || created.id,
+              total: parseInt(formData.installments, 10),
+            },
+            first: {
+              value: data.value,
+              date: data.date,
+              description: formData.description,
+              category: formData.category,
+              payment_method: formData.payment_method as PaymentMethod,
+              patient_id: isPlanCategory ? formData.patient_id : '',
+              notes: formData.notes || '',
+            },
+          })
+        }
         toast({ title: 'Criado com sucesso' })
       }
       onOpenChange(false)
@@ -319,6 +365,12 @@ export function RevenueDialog({
                 aria-invalid={!!installmentsError}
               />
               {installmentsError && <p className="text-sm text-destructive">{installmentsError}</p>}
+              {parseInt(formData.installments, 10) > 1 && (
+                <p className="text-xs text-muted-foreground">
+                  As parcelas seguintes serão criadas automaticamente nos meses seguintes, como
+                  ganhos pendentes. Valor por parcela: o valor informado.
+                </p>
+              )}
             </div>
           )}
 

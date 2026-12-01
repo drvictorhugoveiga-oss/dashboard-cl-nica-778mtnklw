@@ -17,6 +17,7 @@ import { RevenueDialog, paymentMethodLabel } from '@/components/financas/Revenue
 import { useToast } from '@/hooks/use-toast'
 import { Badge } from '@/components/ui/badge'
 import { CategoryPieChart } from '@/components/financas/CategoryPieChart'
+import { isInstallmentRow } from '@/lib/installments'
 
 export function RevenueList({ isAdmin, period }: { isAdmin?: boolean; period?: string }) {
   const [data, setData] = useState<any[]>([])
@@ -145,6 +146,11 @@ export function RevenueList({ isAdmin, period }: { isAdmin?: boolean; period?: s
                       </TableCell>
                       <TableCell className="font-medium">
                         {item.description}
+                        {isInstallmentRow(item) && (
+                          <div className="text-[11px] text-muted-foreground mt-0.5">
+                            Parcela {item.installment_no || 1} de {item.installments}
+                          </div>
+                        )}
                         {item.notes && (
                           <div className="text-[11px] text-muted-foreground italic mt-0.5">
                             Obs.: {item.notes}

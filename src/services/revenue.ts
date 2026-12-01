@@ -11,6 +11,8 @@ export interface Revenue {
   received_status: boolean
   payment_method?: PaymentMethod | ''
   installments?: number
+  installment_no?: number
+  group_id?: string
   patient_id?: string
   expand?: { patient_id?: { id: string; name: string } }
   created: string

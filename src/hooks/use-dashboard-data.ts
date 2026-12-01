@@ -57,8 +57,18 @@ export interface PlanStatusItem {
   totalInstallments: number
 }
 
+export interface PlanPatientRow {
+  patientId: string
+  patientName: string
+  status: 'quite' | 'faltam' | 'sem-lancamentos'
+  paidInstallments: number
+  missingInstallments: number
+  totalInstallments: number
+}
+
 export interface ActivePlanRow extends PlanStatusItem {
   count: number
+  patients: PlanPatientRow[]
 }
 
 export interface DashboardData {
@@ -87,40 +97,50 @@ interface RevenueLike {
 }
 
 /**
- * Calcula o status de pagamento dos planos ativos:
- * total de parcelas = installments da receita parcelada (ou 1 se à vista),
- * pagas = parcelas com receita marcada como recebida.
+ * Calcula o status de pagamento dos planos ativos, por PACIENTE:
+ * total de parcelas = installments da receita (inclui as parcelas futuras criadas
+ * automaticamente, que nascem pendentes), pagas = parcelas recebidas,
+ * faltam = total - pagas. Cada paciente vira uma linha do card.
  */
 export function computeActivePlans(
   plans: { id: string; name?: string }[],
-  activePatients: { id: string; plan_id?: string }[],
+  activePatients: { id: string; name?: string; plan_id?: string }[],
   revenues: RevenueLike[],
 ): ActivePlanRow[] {
   return plans
     .map((plan) => {
       const planPatients = activePatients.filter((p) => p.plan_id === plan.id)
-      const patientIds = new Set(planPatients.map((p) => p.id))
-      const planRevenues = revenues.filter((r) => r.patient_id && patientIds.has(r.patient_id))
 
-      const paidInstallments = planRevenues.filter((r) => r.received_status).length
-      const pendingCount = planRevenues.filter((r) => !r.received_status).length
-      const totalInstallments = planRevenues.reduce(
-        (max, r) => Math.max(max, r.installments || 1),
-        0,
-      )
+      const patientRows: PlanPatientRow[] = planPatients.map((p) => {
+        const patientRevenues = revenues.filter((r) => r.patient_id === p.id)
+        const paid = patientRevenues.filter((r) => r.received_status).length
+        const pending = patientRevenues.length - paid
+        const total = patientRevenues.reduce((max, r) => Math.max(max, r.installments || 1), 0)
+        const missing = Math.max(total - paid, pending)
 
-      let status: PlanStatusItem['status']
-      let missingInstallments: number
-      if (totalInstallments === 0) {
-        status = 'sem-lancamentos'
-        missingInstallments = 0
-      } else if (pendingCount > 0) {
-        status = 'faltam'
-        missingInstallments = pendingCount
-      } else {
-        status = 'quite'
-        missingInstallments = 0
-      }
+        const status: PlanPatientRow['status'] =
+          patientRevenues.length === 0 ? 'sem-lancamentos' : missing > 0 ? 'faltam' : 'quite'
+
+        return {
+          patientId: p.id,
+          patientName: p.name || 'Sem nome',
+          status,
+          paidInstallments: paid,
+          missingInstallments: missing,
+          totalInstallments: total,
+        }
+      })
+
+      const missingInstallments = patientRows.reduce((s, r) => s + r.missingInstallments, 0)
+      const paidInstallments = patientRows.reduce((s, r) => s + r.paidInstallments, 0)
+      const totalInstallments = patientRows.reduce((s, r) => s + r.totalInstallments, 0)
+
+      const status: PlanStatusItem['status'] =
+        patientRows.length === 0 || patientRows.every((r) => r.status === 'sem-lancamentos')
+          ? 'sem-lancamentos'
+          : missingInstallments > 0
+            ? 'faltam'
+            : 'quite'
 
       return {
         planId: plan.id,
@@ -132,6 +152,7 @@ export function computeActivePlans(
         missingInstallments,
         paidInstallments,
         totalInstallments,
+        patients: patientRows.sort((a, b) => a.patientName.localeCompare(b.patientName, 'pt-BR')),
       }
     })
     .filter((row) => row.count > 0)

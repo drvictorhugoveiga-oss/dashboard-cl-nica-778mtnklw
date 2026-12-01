@@ -52,33 +52,64 @@ export function ActivePlansStatus({
                 </p>
               </div>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               {rows.map((row) => (
-                <div
-                  key={row.planId}
-                  className="flex items-center justify-between gap-2 rounded-md border px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">{row.plan}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {row.count} paciente{row.count === 1 ? '' : 's'}
-                      {row.status === 'faltam' && row.missingInstallments != null
-                        ? ` · ${row.missingInstallments} parcela${
-                            row.missingInstallments === 1 ? '' : 's'
-                          } em aberto`
-                        : ''}
-                    </p>
+                <div key={row.planId} className="rounded-md border">
+                  <div className="flex items-center justify-between gap-2 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate">{row.plan}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {row.count} paciente{row.count === 1 ? '' : 's'}
+                        {row.status === 'faltam' && row.missingInstallments > 0
+                          ? ` · ${row.missingInstallments} parcela${
+                              row.missingInstallments === 1 ? '' : 's'
+                            } em aberto`
+                          : ''}
+                      </p>
+                    </div>
+                    {row.status === 'quite' ? (
+                      <Badge className="bg-emerald-500 hover:bg-emerald-600 shrink-0">Quite</Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="border-amber-500 text-amber-600 dark:text-amber-400 shrink-0"
+                      >
+                        Faltam {row.missingInstallments ?? '—'} parcela
+                        {row.missingInstallments === 1 ? '' : 's'}
+                      </Badge>
+                    )}
                   </div>
-                  {row.status === 'quite' ? (
-                    <Badge className="bg-emerald-500 hover:bg-emerald-600 shrink-0">Quite</Badge>
-                  ) : (
-                    <Badge
-                      variant="outline"
-                      className="border-amber-500 text-amber-600 dark:text-amber-400 shrink-0"
-                    >
-                      Faltam {row.missingInstallments ?? '—'} parcela
-                      {row.missingInstallments === 1 ? '' : 's'}
-                    </Badge>
+                  {row.patients.length > 0 && (
+                    <div className="border-t px-3 py-2 space-y-1.5">
+                      {row.patients.map((p) => (
+                        <div
+                          key={p.patientId}
+                          className="flex items-center justify-between gap-2 text-sm"
+                        >
+                          <span className="truncate">{p.patientName}</span>
+                          {p.status === 'quite' ? (
+                            <Badge
+                              variant="outline"
+                              className="border-emerald-500 text-emerald-600 dark:text-emerald-400 shrink-0"
+                            >
+                              Quite
+                            </Badge>
+                          ) : p.status === 'sem-lancamentos' ? (
+                            <span className="text-xs text-muted-foreground shrink-0">
+                              Sem parcelas lançadas
+                            </span>
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              className="border-amber-500 text-amber-600 dark:text-amber-400 shrink-0"
+                            >
+                              Faltam {p.missingInstallments} parcela
+                              {p.missingInstallments === 1 ? '' : 's'}
+                            </Badge>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
               ))}

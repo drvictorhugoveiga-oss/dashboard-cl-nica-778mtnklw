@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T14:08:21.125Z",
+  "generatedAt": "2026-12-01T14:28:50.104Z",
   "collections": [
     {
       "name": "users",
@@ -315,6 +315,12 @@
         {
           "name": "death_date",
           "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
           "required": false,
           "system": false
         }
@@ -1013,6 +1019,18 @@
         {
           "name": "notes",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "group_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "installment_no",
+          "type": "number",
           "required": false,
           "system": false
         }
