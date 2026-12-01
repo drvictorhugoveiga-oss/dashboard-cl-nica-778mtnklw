@@ -99,6 +99,7 @@ export function ProfessionalCostsList({ isAdmin, period }: { isAdmin?: boolean; 
               <TableRow>
                 <TableHead>Data (Mês-Ref)</TableHead>
                 <TableHead>Profissional</TableHead>
+                <TableHead>Categoria</TableHead>
                 <TableHead>Descrição</TableHead>
                 <TableHead>Valor Mensal</TableHead>
                 <TableHead>Status</TableHead>
@@ -113,6 +114,9 @@ export function ProfessionalCostsList({ isAdmin, period }: { isAdmin?: boolean; 
                   </TableCell>
                   <TableCell className="font-medium">
                     {item.expand?.professional_id?.name || 'Desconhecido'}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{item.category || 'Outros'}</Badge>
                   </TableCell>
                   <TableCell>{item.description || '-'}</TableCell>
                   <TableCell>R$ {item.cost_per_month.toFixed(2)}</TableCell>
@@ -160,7 +164,7 @@ export function ProfessionalCostsList({ isAdmin, period }: { isAdmin?: boolean; 
               ))}
               {filteredData.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-6 text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">
                     Nenhum registro encontrado.
                   </TableCell>
                 </TableRow>

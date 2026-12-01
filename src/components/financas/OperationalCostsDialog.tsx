@@ -19,6 +19,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import pb from '@/lib/pocketbase/client'
 import { useToast } from '@/hooks/use-toast'
+import { useFinanceCategories } from '@/hooks/useFinanceCategories'
 
 export function OperationalCostsDialog({
   open,
@@ -39,6 +40,15 @@ export function OperationalCostsDialog({
   })
   const [loading, setLoading] = useState(false)
   const { toast } = useToast()
+  const { byKind } = useFinanceCategories()
+
+  // Opções vindas da coleção de categorias (admin gerencia pelo botão "Categorias").
+  // Lançamento em edição com categoria fora da lista mantém a opção, preservando o histórico.
+  const categoryOptions = byKind.operational.map((c) => c.name)
+  if (item?.category && !categoryOptions.includes(item.category)) {
+    categoryOptions.unshift(item.category)
+  }
+  if (categoryOptions.length === 0) categoryOptions.push('Outros')
 
   useEffect(() => {
     if (item && open) {
@@ -132,16 +142,7 @@ export function OperationalCostsDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {[
-                  'Aluguel',
-                  'Utilidades',
-                  'Materiais',
-                  'Manutenção',
-                  'Pessoal',
-                  'Marketing',
-                  'Impostos',
-                  'Outros',
-                ].map((c) => (
+                {categoryOptions.map((c) => (
                   <SelectItem key={c} value={c}>
                     {c}
                   </SelectItem>

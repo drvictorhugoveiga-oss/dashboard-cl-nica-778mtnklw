@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T12:35:20.557Z",
+  "generatedAt": "2026-12-01T13:24:25.559Z",
   "collections": [
     {
       "name": "users",
@@ -387,6 +387,12 @@
         {
           "name": "paid_status",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "text",
           "required": false,
           "system": false
         }
@@ -856,24 +862,14 @@
           "autodateTriggers": ["onCreate", "onUpdate"]
         },
         {
-          "name": "category",
-          "type": "select",
-          "required": false,
-          "system": false,
-          "selectValues": [
-            "Aluguel",
-            "Utilidades",
-            "Materiais",
-            "Manutenção",
-            "Pessoal",
-            "Marketing",
-            "Impostos",
-            "Outros"
-          ]
-        },
-        {
           "name": "paid_status",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "text",
           "required": false,
           "system": false
         }
@@ -957,13 +953,6 @@
           "system": false
         },
         {
-          "name": "category",
-          "type": "select",
-          "required": true,
-          "system": false,
-          "selectValues": ["Consultas", "Planos", "Particulares", "Outros"]
-        },
-        {
           "name": "received_status",
           "type": "bool",
           "required": false,
@@ -1002,11 +991,60 @@
           "required": false,
           "system": false,
           "collectionRef": "patients"
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE INDEX idx_revenue_date ON revenue (date)",
         "CREATE INDEX `idx_revenue_patient` ON `revenue` (patient_id)"
+      ]
+    },
+    {
+      "name": "finance_categories",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.role = 'admin'",
+        "update": "@request.auth.role = 'admin'",
+        "delete": "@request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "kind",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["revenue", "operational", "professional"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_finance_categories_name_kind ON finance_categories (name, kind)"
       ]
     }
   ]

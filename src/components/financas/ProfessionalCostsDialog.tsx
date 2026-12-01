@@ -19,6 +19,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import pb from '@/lib/pocketbase/client'
 import { useToast } from '@/hooks/use-toast'
+import { useFinanceCategories } from '@/hooks/useFinanceCategories'
 
 export function ProfessionalCostsDialog({
   open,
@@ -35,10 +36,20 @@ export function ProfessionalCostsDialog({
     date: '',
     paid_status: false,
     description: '',
+    category: 'Outros',
   })
   const [professionals, setProfessionals] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
   const { toast } = useToast()
+  const { byKind } = useFinanceCategories()
+
+  // Opções vindas da coleção de categorias (admin gerencia pelo botão "Categorias").
+  // Lançamento em edição com categoria fora da lista mantém a opção, preservando o histórico.
+  const categoryOptions = byKind.professional.map((c) => c.name)
+  if (item?.category && !categoryOptions.includes(item.category)) {
+    categoryOptions.unshift(item.category)
+  }
+  if (categoryOptions.length === 0) categoryOptions.push('Outros')
 
   useEffect(() => {
     pb.collection('professionals')
@@ -55,6 +66,7 @@ export function ProfessionalCostsDialog({
         date: item.date ? item.date.split(' ')[0] : new Date().toISOString().split('T')[0],
         paid_status: item.paid_status,
         description: item.description || '',
+        category: item.category || 'Outros',
       })
     } else if (open) {
       setFormData({
@@ -63,6 +75,7 @@ export function ProfessionalCostsDialog({
         date: new Date().toISOString().split('T')[0],
         paid_status: false,
         description: '',
+        category: 'Outros',
       })
     }
   }, [item, open])
@@ -139,6 +152,24 @@ export function ProfessionalCostsDialog({
                 onChange={(e) => setFormData({ ...formData, date: e.target.value })}
               />
             </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="prof-cost-category">Categoria</Label>
+            <Select
+              value={formData.category}
+              onValueChange={(v) => setFormData({ ...formData, category: v })}
+            >
+              <SelectTrigger id="prof-cost-category">
+                <SelectValue placeholder="Selecione a categoria" />
+              </SelectTrigger>
+              <SelectContent>
+                {categoryOptions.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
             <Label>Descrição (Opcional)</Label>

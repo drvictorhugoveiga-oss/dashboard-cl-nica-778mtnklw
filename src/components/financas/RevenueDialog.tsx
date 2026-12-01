@@ -18,6 +18,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import pb from '@/lib/pocketbase/client'
 import { useToast } from '@/hooks/use-toast'
+import { useFinanceCategories } from '@/hooks/useFinanceCategories'
 import type { PaymentMethod } from '@/services/revenue'
 
 export const PAYMENT_METHOD_OPTIONS: {
@@ -73,6 +74,16 @@ export function RevenueDialog({
   const [loading, setLoading] = useState(false)
   const [installmentsError, setInstallmentsError] = useState('')
   const { toast } = useToast()
+  const { byKind } = useFinanceCategories()
+
+  // Opções vindas da coleção de categorias (admin gerencia pelo botão "Categorias").
+  // Se o lançamento em edição usa uma categoria que saiu da lista, ela é mantida como opção
+  // para não perder a informação histórica.
+  const categoryOptions = byKind.revenue.map((c) => c.name)
+  if (item?.category && !categoryOptions.includes(item.category)) {
+    categoryOptions.unshift(item.category)
+  }
+  if (categoryOptions.length === 0) categoryOptions.push('Outros')
 
   const isParcelado =
     formData.payment_method === 'parcelado_cartao' || formData.payment_method === 'parcelado_pix'
@@ -225,7 +236,7 @@ export function RevenueDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {['Consultas', 'Planos', 'Particulares', 'Outros'].map((c) => (
+                {categoryOptions.map((c) => (
                   <SelectItem key={c} value={c}>
                     {c}
                   </SelectItem>

@@ -6,9 +6,10 @@ import { RevenueList } from './RevenueList'
 import { OperationalCostsList } from '@/components/financas/OperationalCostsList'
 import { ProfessionalCostsList } from './ProfessionalCostsList'
 import { format, addMonths, subMonths, setMonth, setYear } from 'date-fns'
-import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Tags } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ExportFinanceDialog } from '@/components/financas/ExportFinanceDialog'
+import { CategoriesDialog } from '@/components/financas/CategoriesDialog'
 import {
   Select,
   SelectContent,
@@ -40,6 +41,7 @@ export default function FinancasPage() {
   const [draftDate, setDraftDate] = useState(() => new Date())
   const [appliedDate, setAppliedDate] = useState(() => new Date())
   const [exportOpen, setExportOpen] = useState(false)
+  const [categoriesOpen, setCategoriesOpen] = useState(false)
 
   if (usuario && usuario.role !== 'admin') {
     return <Navigate to="/dashboard" replace />
@@ -121,6 +123,18 @@ export default function FinancasPage() {
             <Download className="size-4 mr-2" aria-hidden="true" />
             Exportar
           </Button>
+
+          {isAdmin && (
+            <Button
+              variant="outline"
+              className="w-full sm:w-auto"
+              onClick={() => setCategoriesOpen(true)}
+              aria-label="Gerenciar categorias"
+            >
+              <Tags className="size-4 mr-2" aria-hidden="true" />
+              Categorias
+            </Button>
+          )}
         </div>
       </div>
 
@@ -167,6 +181,7 @@ export default function FinancasPage() {
       </Tabs>
 
       <ExportFinanceDialog open={exportOpen} onOpenChange={setExportOpen} />
+      <CategoriesDialog open={categoriesOpen} onOpenChange={setCategoriesOpen} />
     </div>
   )
 }
