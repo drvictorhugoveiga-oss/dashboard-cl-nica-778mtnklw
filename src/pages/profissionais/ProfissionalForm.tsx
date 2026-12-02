@@ -161,6 +161,22 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
         payload.user_id = ''
       }
 
+      // Novo profissional (admin): a conta de acesso é obrigatória e sempre criada
+      if (!item && isAdmin) {
+        if (!values.password || values.password.length < 8) {
+          form.setError('password', {
+            message: 'Informe a senha inicial com pelo menos 8 caracteres',
+          })
+          setSubmitting(false)
+          return
+        }
+        if (values.password !== values.confirm_password) {
+          form.setError('confirm_password', { message: 'As senhas não coincidem' })
+          setSubmitting(false)
+          return
+        }
+      }
+
       if (item) {
         await updateProfessional(item.id, payload)
         toast({
@@ -171,20 +187,19 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
       } else {
         // 1. Cria o profissional (cadastro clínico)
         const created = await createProfessional(payload)
-        // 2. Se for admin e uma conta de acesso foi pedida (senha informada),
-        //    cria o usuário no backend já com o papel escolhido e vinculado.
-        if (isAdmin && values.password) {
+        // 2. Se for admin, cria o usuário no backend já com o papel escolhido e vinculado.
+        if (isAdmin) {
           await createUserWithRole({
             name: values.name,
             email: values.email,
-            password: values.password,
+            password: values.password!,
             role: values.access_role === 'admin' ? 'admin' : 'staff',
             professional_id: created.id,
             phone: values.phone,
           })
         }
         toast({
-          title: values.password
+          title: isAdmin
             ? 'Profissional criado com acesso ao sistema'
             : 'Profissional criado com sucesso',
           className: 'bg-success text-success-foreground',
@@ -380,10 +395,10 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
 
             {isAdmin && !item && (
               <div className="rounded-lg border p-4 space-y-4 bg-slate-50/60">
-                <p className="text-sm font-medium">Acesso ao sistema (opcional)</p>
+                <p className="text-sm font-medium">Acesso ao sistema</p>
                 <p className="text-xs text-muted-foreground -mt-2">
-                  Se informar uma senha, uma conta de usuário será criada automaticamente no
-                  backend, já com o papel escolhido.
+                  Uma conta de usuário será criada automaticamente no backend, já com o papel
+                  escolhido. O profissional usará o email e a senha abaixo para entrar.
                 </p>
                 <FormField
                   control={form.control}
