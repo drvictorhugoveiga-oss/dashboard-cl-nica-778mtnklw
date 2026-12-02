@@ -27,29 +27,57 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { createProfessional, updateProfessional } from '@/services/professionals'
-import { getUsers, User } from '@/services/users'
+import { createUserWithRole, getUsers, User } from '@/services/users'
+import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors } from '@/lib/pocketbase/errors'
 import { Switch } from '@/components/ui/switch'
 import { AlertCircle, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const formSchema = z.object({
-  name: z.string().min(1, 'Nome é obrigatório'),
-  specialty: z.enum([
-    'enfermagem',
-    'fisioterapia',
-    'fonoaudiologia',
-    'medicina',
-    'nutrição',
-    'psicologia',
-  ]),
-  email: z.string().email('Formato de email inválido').min(1, 'Email é obrigatório'),
-  phone: z.string().min(1, 'Telefone é obrigatório'),
-  pix_key: z.string().optional(),
-  status: z.enum(['active', 'inactive']),
-  user_id: z.string().optional(),
-})
+const formSchema = z
+  .object({
+    name: z.string().min(1, 'Nome é obrigatório'),
+    specialty: z.enum([
+      'enfermagem',
+      'fisioterapia',
+      'fonoaudiologia',
+      'medicina',
+      'nutrição',
+      'psicologia',
+    ]),
+    email: z.string().email('Formato de email inválido').min(1, 'Email é obrigatório'),
+    phone: z.string().min(1, 'Telefone é obrigatório'),
+    pix_key: z.string().optional(),
+    status: z.enum(['active', 'inactive']),
+    user_id: z.string().optional(),
+    access_role: z.enum(['admin', 'staff']).default('staff').optional(),
+    password: z
+      .string()
+      .min(8, 'A senha deve ter pelo menos 8 caracteres')
+      .optional()
+      .or(z.literal('')),
+    confirm_password: z.string().optional().or(z.literal('')),
+  })
+  .superRefine((values, ctx) => {
+    // Nova conta de acesso: senha e confirmação devem coincidir
+    if (values.password || values.confirm_password) {
+      if (values.password !== values.confirm_password) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['confirm_password'],
+          message: 'As senhas não coincidem',
+        })
+      }
+      if (!values.password) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['password'],
+          message: 'Informe a senha inicial',
+        })
+      }
+    }
+  })
 
 type FormValues = z.infer<typeof formSchema>
 
@@ -61,7 +89,10 @@ interface Props {
 
 export function ProfissionalForm({ open, onOpenChange, item }: Props) {
   const { toast } = useToast()
+  const { usuario } = useAuth()
+  const isAdmin = usuario?.role === 'admin' || usuario?.role_name === 'admin'
   const [users, setUsers] = useState<User[]>([])
+  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     if (open) {
@@ -79,6 +110,9 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
       pix_key: '',
       status: 'active',
       user_id: '',
+      access_role: 'staff',
+      password: '',
+      confirm_password: '',
     },
     mode: 'onTouched',
   })
@@ -94,6 +128,9 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
           pix_key: item.pix_key || '',
           status: item.status || 'active',
           user_id: item.user_id || '',
+          access_role: 'staff',
+          password: '',
+          confirm_password: '',
         })
       } else {
         form.reset({
@@ -104,14 +141,22 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
           pix_key: '',
           status: 'active',
           user_id: '',
+          access_role: 'staff',
+          password: '',
+          confirm_password: '',
         })
       }
     }
   }, [open, item, form])
 
   const onSubmit = async (values: FormValues) => {
+    if (submitting) return
+    setSubmitting(true)
     try {
-      const payload = { ...values }
+      const payload: Record<string, unknown> = { ...values }
+      delete payload.password
+      delete payload.confirm_password
+      delete payload.access_role
       if (payload.user_id === 'none' || !payload.user_id) {
         payload.user_id = ''
       }
@@ -124,9 +169,24 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
           duration: 3000,
         })
       } else {
-        await createProfessional(payload)
+        // 1. Cria o profissional (cadastro clínico)
+        const created = await createProfessional(payload)
+        // 2. Se for admin e uma conta de acesso foi pedida (senha informada),
+        //    cria o usuário no backend já com o papel escolhido e vinculado.
+        if (isAdmin && values.password) {
+          await createUserWithRole({
+            name: values.name,
+            email: values.email,
+            password: values.password,
+            role: values.access_role === 'admin' ? 'admin' : 'staff',
+            professional_id: created.id,
+            phone: values.phone,
+          })
+        }
         toast({
-          title: 'Profissional criado com sucesso',
+          title: values.password
+            ? 'Profissional criado com acesso ao sistema'
+            : 'Profissional criado com sucesso',
           className: 'bg-success text-success-foreground',
           duration: 3000,
         })
@@ -137,7 +197,18 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
       Object.keys(fieldErrors).forEach((key) =>
         form.setError(key as any, { message: fieldErrors[key] }),
       )
-      toast({ title: 'Erro ao salvar profissional', variant: 'destructive', duration: 3000 })
+      const friendly =
+        fieldErrors.email ||
+        (typeof err?.response?.message === 'string' ? err.response.message : '') ||
+        (typeof err?.message === 'string' ? err.message : '')
+      toast({
+        title: 'Erro ao salvar profissional',
+        description: friendly && !fieldErrors.email ? friendly : undefined,
+        variant: 'destructive',
+        duration: 5000,
+      })
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -306,6 +377,76 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
                 </FormItem>
               )}
             />
+
+            {isAdmin && !item && (
+              <div className="rounded-lg border p-4 space-y-4 bg-slate-50/60">
+                <p className="text-sm font-medium">Acesso ao sistema (opcional)</p>
+                <p className="text-xs text-muted-foreground -mt-2">
+                  Se informar uma senha, uma conta de usuário será criada automaticamente no
+                  backend, já com o papel escolhido.
+                </p>
+                <FormField
+                  control={form.control}
+                  name="access_role"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm">Papel do usuário</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value || 'staff'}>
+                        <FormControl>
+                          <SelectTrigger className="h-10">
+                            <SelectValue placeholder="Selecione o papel" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="staff">Staff</SelectItem>
+                          <SelectItem value="admin">Admin</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage className="text-xs text-destructive" />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm">Senha inicial</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="password"
+                          placeholder="Mínimo de 8 caracteres"
+                          autoComplete="new-password"
+                          {...field}
+                          className="h-10"
+                        />
+                      </FormControl>
+                      <FormMessage className="text-xs text-destructive" />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="confirm_password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm">Confirmar senha</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="password"
+                          placeholder="Repita a senha inicial"
+                          autoComplete="new-password"
+                          {...field}
+                          className="h-10"
+                        />
+                      </FormControl>
+                      <FormMessage className="text-xs text-destructive" />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            )}
+
             <div className="flex justify-end gap-2 pt-4">
               <Button
                 type="button"
@@ -317,9 +458,10 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
               </Button>
               <Button
                 type="submit"
+                disabled={submitting}
                 className="bg-success hover:bg-success/90 text-success-foreground"
               >
-                Salvar
+                {submitting ? 'Salvando…' : 'Salvar'}
               </Button>
             </div>
           </form>
