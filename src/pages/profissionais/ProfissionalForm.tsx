@@ -291,6 +291,7 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
                           'h-10',
                           fieldState.error && 'border-destructive focus-visible:ring-destructive',
                         )}
+                        aria-label="Profissão do profissional"
                       >
                         <SelectValue placeholder="Selecione" />
                       </SelectTrigger>
@@ -410,7 +411,9 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
               render={({ field, fieldState }) => (
                 <FormItem>
                   <FormLabel className="text-sm">Telefone</FormLabel>
-                  <FormControl>{renderInput(field, fieldState, '(11) 99999-9999')}</FormControl>
+                  <FormControl>
+                    {renderInput(field, fieldState, '(11) 99999-9999', 'tel')}
+                  </FormControl>
                   <FormMessage className="text-xs text-destructive" />
                 </FormItem>
               )}
