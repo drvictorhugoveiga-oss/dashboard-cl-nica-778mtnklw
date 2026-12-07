@@ -34,46 +34,50 @@ import { extractFieldErrors } from '@/lib/pocketbase/errors'
 import { Switch } from '@/components/ui/switch'
 import { AlertCircle, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useProfessions } from '@/hooks/useProfessions'
 
 const formSchema = z
   .object({
     name: z.string().min(1, 'Nome é obrigatório'),
-    specialty: z.enum([
-      'enfermagem',
-      'fisioterapia',
-      'fonoaudiologia',
-      'medicina',
-      'nutrição',
-      'psicologia',
-    ]),
-    email: z.string().email('Formato de email inválido').min(1, 'Email é obrigatório'),
+    specialty: z.string().min(1, 'Profissão é obrigatória'),
+    email: z.string().optional(),
     phone: z.string().min(1, 'Telefone é obrigatório'),
     pix_key: z.string().optional(),
     status: z.enum(['active', 'inactive']),
     user_id: z.string().optional(),
+    give_access: z.boolean().default(false).optional(),
     access_role: z.enum(['admin', 'staff']).default('staff').optional(),
-    password: z
-      .string()
-      .min(8, 'A senha deve ter pelo menos 8 caracteres')
-      .optional()
-      .or(z.literal('')),
+    password: z.string().optional().or(z.literal('')),
     confirm_password: z.string().optional().or(z.literal('')),
   })
   .superRefine((values, ctx) => {
-    // Nova conta de acesso: senha e confirmação devem coincidir
-    if (values.password || values.confirm_password) {
-      if (values.password !== values.confirm_password) {
+    // Acesso à plataforma marcado: e-mail e senha se tornam obrigatórios
+    if (values.give_access) {
+      if (!values.email || !values.email.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['email'],
+          message: 'Email é obrigatório para dar acesso',
+        })
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['email'],
+          message: 'Formato de email inválido',
+        })
+      }
+      if (!values.password || values.password.length < 8) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['password'],
+          message: 'Informe a senha inicial (mínimo 8 caracteres)',
+        })
+      }
+      if (values.password && values.password !== values.confirm_password) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['confirm_password'],
           message: 'As senhas não coincidem',
-        })
-      }
-      if (!values.password) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['password'],
-          message: 'Informe a senha inicial',
         })
       }
     }
@@ -93,6 +97,7 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
   const isAdmin = usuario?.role === 'admin' || usuario?.role_name === 'admin'
   const [users, setUsers] = useState<User[]>([])
   const [submitting, setSubmitting] = useState(false)
+  const { professions } = useProfessions()
 
   useEffect(() => {
     if (open) {
@@ -104,12 +109,13 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
     resolver: zodResolver(formSchema) as any,
     defaultValues: {
       name: '',
-      specialty: 'enfermagem',
+      specialty: '',
       email: '',
       phone: '',
       pix_key: '',
       status: 'active',
       user_id: '',
+      give_access: false,
       access_role: 'staff',
       password: '',
       confirm_password: '',
@@ -122,12 +128,13 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
       if (item) {
         form.reset({
           name: item.name || '',
-          specialty: item.specialty || 'enfermagem',
+          specialty: item.specialty || '',
           email: item.email || '',
           phone: item.phone || '',
           pix_key: item.pix_key || '',
           status: item.status || 'active',
           user_id: item.user_id || '',
+          give_access: false,
           access_role: 'staff',
           password: '',
           confirm_password: '',
@@ -135,12 +142,13 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
       } else {
         form.reset({
           name: '',
-          specialty: 'enfermagem',
+          specialty: '',
           email: '',
           phone: '',
           pix_key: '',
           status: 'active',
           user_id: '',
+          give_access: false,
           access_role: 'staff',
           password: '',
           confirm_password: '',
@@ -153,28 +161,18 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
     if (submitting) return
     setSubmitting(true)
     try {
-      const payload: Record<string, unknown> = { ...values }
-      delete payload.password
-      delete payload.confirm_password
-      delete payload.access_role
-      if (payload.user_id === 'none' || !payload.user_id) {
-        payload.user_id = ''
+      const payload: Record<string, unknown> = {
+        name: values.name,
+        specialty: values.specialty,
+        phone: values.phone,
+        pix_key: values.pix_key || '',
+        status: values.status,
+        user_id: values.user_id || '',
       }
-
-      // Novo profissional (admin): a conta de acesso é obrigatória e sempre criada
-      if (!item && isAdmin) {
-        if (!values.password || values.password.length < 8) {
-          form.setError('password', {
-            message: 'Informe a senha inicial com pelo menos 8 caracteres',
-          })
-          setSubmitting(false)
-          return
-        }
-        if (values.password !== values.confirm_password) {
-          form.setError('confirm_password', { message: 'As senhas não coincidem' })
-          setSubmitting(false)
-          return
-        }
+      const wantsAccess = isAdmin && !item && values.give_access
+      // Email no cadastro clínico: só é enviado quando o profissional terá acesso
+      if (wantsAccess) {
+        payload.email = values.email
       }
 
       if (item) {
@@ -187,11 +185,11 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
       } else {
         // 1. Cria o profissional (cadastro clínico)
         const created = await createProfessional(payload)
-        // 2. Se for admin, cria o usuário no backend já com o papel escolhido e vinculado.
-        if (isAdmin) {
+        // 2. Se admin marcou "dar acesso", cria o usuário no backend já com o papel escolhido
+        if (wantsAccess) {
           await createUserWithRole({
             name: values.name,
-            email: values.email,
+            email: values.email!,
             password: values.password!,
             role: values.access_role === 'admin' ? 'admin' : 'staff',
             professional_id: created.id,
@@ -199,7 +197,7 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
           })
         }
         toast({
-          title: isAdmin
+          title: wantsAccess
             ? 'Profissional criado com acesso ao sistema'
             : 'Profissional criado com sucesso',
           className: 'bg-success text-success-foreground',
@@ -253,6 +251,9 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
     )
   }
 
+  const giveAccess = form.watch('give_access')
+  const showAccessSection = isAdmin && !item && giveAccess
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px] rounded-lg p-6 data-[state=open]:animate-fade-in duration-200 max-h-[90vh] overflow-y-auto">
@@ -282,7 +283,7 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
               name="specialty"
               render={({ field, fieldState }) => (
                 <FormItem>
-                  <FormLabel className="text-sm">Especialidade</FormLabel>
+                  <FormLabel className="text-sm">Profissão</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger
@@ -295,80 +296,9 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="enfermagem">Enfermagem</SelectItem>
-                      <SelectItem value="fisioterapia">Fisioterapia</SelectItem>
-                      <SelectItem value="fonoaudiologia">Fonoaudiologia</SelectItem>
-                      <SelectItem value="medicina">Medicina</SelectItem>
-                      <SelectItem value="nutrição">Nutrição</SelectItem>
-                      <SelectItem value="psicologia">Psicologia</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage className="text-xs text-destructive" />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field, fieldState }) => (
-                <FormItem>
-                  <FormLabel className="text-sm">Email</FormLabel>
-                  <FormControl>
-                    {renderInput(field, fieldState, 'email@exemplo.com', 'email')}
-                  </FormControl>
-                  <FormMessage className="text-xs text-destructive" />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="phone"
-              render={({ field, fieldState }) => (
-                <FormItem>
-                  <FormLabel className="text-sm">Telefone</FormLabel>
-                  <FormControl>{renderInput(field, fieldState, '(11) 99999-9999')}</FormControl>
-                  <FormMessage className="text-xs text-destructive" />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="pix_key"
-              render={({ field, fieldState }) => (
-                <FormItem>
-                  <FormLabel className="text-sm">Chave Pix (Opcional)</FormLabel>
-                  <FormControl>
-                    {renderInput(field, fieldState, 'CPF, Email, Celular ou Chave Aleatória')}
-                  </FormControl>
-                  <FormMessage className="text-xs text-destructive" />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="user_id"
-              render={({ field, fieldState }) => (
-                <FormItem>
-                  <FormLabel className="text-sm">Vincular Usuário (Opcional)</FormLabel>
-                  <Select
-                    onValueChange={(val) => field.onChange(val === 'none' ? '' : val)}
-                    value={field.value || 'none'}
-                  >
-                    <FormControl>
-                      <SelectTrigger
-                        className={cn(
-                          'h-10',
-                          fieldState.error && 'border-destructive focus-visible:ring-destructive',
-                        )}
-                      >
-                        <SelectValue placeholder="Nenhum usuário vinculado" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="none">Nenhum usuário vinculado</SelectItem>
-                      {users.map((user) => (
-                        <SelectItem key={user.id} value={user.id}>
-                          {user.name || user.email}
+                      {professions.map((p) => (
+                        <SelectItem key={p.id} value={p.name}>
+                          {p.name}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -377,29 +307,42 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="status"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm h-14">
-                  <FormLabel className="cursor-pointer text-sm">Profissional Ativo</FormLabel>
-                  <FormControl>
-                    <Switch
-                      checked={field.value === 'active'}
-                      onCheckedChange={(checked) => field.onChange(checked ? 'active' : 'inactive')}
-                    />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-
             {isAdmin && !item && (
+              <FormField
+                control={form.control}
+                name="give_access"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm h-14">
+                    <FormLabel className="cursor-pointer text-sm">
+                      Dar acesso à plataforma
+                    </FormLabel>
+                    <FormControl>
+                      <Switch checked={field.value} onCheckedChange={field.onChange} />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            )}
+            {showAccessSection && (
               <div className="rounded-lg border p-4 space-y-4 bg-slate-50/60">
                 <p className="text-sm font-medium">Acesso ao sistema</p>
                 <p className="text-xs text-muted-foreground -mt-2">
                   Uma conta de usuário será criada automaticamente no backend, já com o papel
                   escolhido. O profissional usará o email e a senha abaixo para entrar.
                 </p>
+                <FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field, fieldState }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm">Email</FormLabel>
+                      <FormControl>
+                        {renderInput(field, fieldState, 'email@exemplo.com', 'email')}
+                      </FormControl>
+                      <FormMessage className="text-xs text-destructive" />
+                    </FormItem>
+                  )}
+                />
                 <FormField
                   control={form.control}
                   name="access_role"
@@ -461,6 +404,80 @@ export function ProfissionalForm({ open, onOpenChange, item }: Props) {
                 />
               </div>
             )}
+            <FormField
+              control={form.control}
+              name="phone"
+              render={({ field, fieldState }) => (
+                <FormItem>
+                  <FormLabel className="text-sm">Telefone</FormLabel>
+                  <FormControl>{renderInput(field, fieldState, '(11) 99999-9999')}</FormControl>
+                  <FormMessage className="text-xs text-destructive" />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="pix_key"
+              render={({ field, fieldState }) => (
+                <FormItem>
+                  <FormLabel className="text-sm">Chave Pix (Opcional)</FormLabel>
+                  <FormControl>
+                    {renderInput(field, fieldState, 'CPF, Email, Celular ou Chave Aleatória')}
+                  </FormControl>
+                  <FormMessage className="text-xs text-destructive" />
+                </FormItem>
+              )}
+            />
+            {isAdmin && (
+              <FormField
+                control={form.control}
+                name="user_id"
+                render={({ field, fieldState }) => (
+                  <FormItem>
+                    <FormLabel className="text-sm">Vincular Usuário (Opcional)</FormLabel>
+                    <Select
+                      onValueChange={(val) => field.onChange(val === 'none' ? '' : val)}
+                      value={field.value || 'none'}
+                    >
+                      <FormControl>
+                        <SelectTrigger
+                          className={cn(
+                            'h-10',
+                            fieldState.error && 'border-destructive focus-visible:ring-destructive',
+                          )}
+                        >
+                          <SelectValue placeholder="Nenhum usuário vinculado" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="none">Nenhum usuário vinculado</SelectItem>
+                        {users.map((user) => (
+                          <SelectItem key={user.id} value={user.id}>
+                            {user.name || user.email}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage className="text-xs text-destructive" />
+                  </FormItem>
+                )}
+              />
+            )}
+            <FormField
+              control={form.control}
+              name="status"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm h-14">
+                  <FormLabel className="cursor-pointer text-sm">Profissional Ativo</FormLabel>
+                  <FormControl>
+                    <Switch
+                      checked={field.value === 'active'}
+                      onCheckedChange={(checked) => field.onChange(checked ? 'active' : 'inactive')}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
 
             <div className="flex justify-end gap-2 pt-4">
               <Button

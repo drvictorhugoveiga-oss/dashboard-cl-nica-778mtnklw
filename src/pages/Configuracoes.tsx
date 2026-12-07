@@ -22,8 +22,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Edit2, Plus } from 'lucide-react'
+import { Edit2, Plus, Stethoscope } from 'lucide-react'
 import { useRealtime } from '@/hooks/use-realtime'
+import { ProfessionsDialog } from '@/components/profissionais/ProfessionsDialog'
 
 const SkeletonRow = () => (
   <div className="flex w-full animate-pulse gap-4 p-4 border-b border-border/50">
@@ -59,6 +60,7 @@ export default function Configuracoes() {
   const [costDesc, setCostDesc] = useState('')
   const [loadingCosts, setLoadingCosts] = useState(true)
   const [savingCosts, setSavingCosts] = useState(false)
+  const [professionsOpen, setProfessionsOpen] = useState(false)
 
   const loadPlans = async () => {
     try {
@@ -293,19 +295,29 @@ export default function Configuracoes() {
                 <div className="space-y-1.5">
                   <CardTitle>Profissionais</CardTitle>
                   <CardDescription>
-                    Gerencie a equipe, suas especialidades e status de atuação.
+                    Gerencie a equipe, suas profissões e status de atuação.
                   </CardDescription>
                 </div>
-                <Button
-                  onClick={() => {
-                    setSelectedProf(null)
-                    setProfModalOpen(true)
-                  }}
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground"
-                >
-                  <Plus className="size-4 mr-2" />
-                  Novo Profissional
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => setProfessionsOpen(true)}
+                    aria-label="Gerenciar profissões"
+                  >
+                    <Stethoscope className="size-4 mr-2" />
+                    Profissões
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setSelectedProf(null)
+                      setProfModalOpen(true)
+                    }}
+                    className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                  >
+                    <Plus className="size-4 mr-2" />
+                    Novo Profissional
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
                 {loadingProfs ? (
@@ -393,6 +405,7 @@ export default function Configuracoes() {
           </TabsContent>
         )}
 
+        {isAdmin && <ProfessionsDialog open={professionsOpen} onOpenChange={setProfessionsOpen} />}
         <TabsContent value="note_templates" className="space-y-4 outline-none">
           <Card className="shadow-subtle border-border/50">
             <CardHeader>

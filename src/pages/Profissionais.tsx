@@ -10,7 +10,7 @@ export default function Profissionais() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Profissionais e Custos</h1>
         <p className="text-muted-foreground mt-1">
-          Gerencie a equipe clínica e defina os custos de atendimento por plano.
+          Gerencie a equipe clínica, as profissões e defina os custos de atendimento por plano.
         </p>
       </div>
 

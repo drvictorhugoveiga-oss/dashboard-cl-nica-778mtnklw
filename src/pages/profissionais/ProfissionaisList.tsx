@@ -3,9 +3,11 @@ import { getProfessionals, deleteProfessional } from '@/services/professionals'
 import { useRealtime } from '@/hooks/use-realtime'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { Button } from '@/components/ui/button'
-import { Plus, Filter, User } from 'lucide-react'
+import { Plus, Filter, User, Stethoscope } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { ProfissionalForm } from './ProfissionalForm'
+import { ProfessionsDialog } from '@/components/profissionais/ProfessionsDialog'
+import { useProfessions } from '@/hooks/useProfessions'
 import {
   Select,
   SelectContent,
@@ -28,6 +30,8 @@ export function ProfissionaisList({ selectedProfId, onSelectProf }: Props) {
   const [specialty, setSpecialty] = useState<string>('all')
   const [formOpen, setFormOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<any>(null)
+  const [professionsOpen, setProfessionsOpen] = useState(false)
+  const { professions } = useProfessions()
   const { toast } = useToast()
 
   const loadData = useCallback(async () => {
@@ -83,23 +87,33 @@ export function ProfissionaisList({ selectedProfId, onSelectProf }: Props) {
   return (
     <div className="space-y-4 animate-fade-in-up">
       <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
-        <Select value={specialty} onValueChange={setSpecialty}>
-          <SelectTrigger className="w-full sm:w-[240px]">
-            <div className="flex items-center gap-2">
-              <Filter className="size-4 text-muted-foreground" />
-              <SelectValue placeholder="Todas as especialidades" />
-            </div>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas as especialidades</SelectItem>
-            <SelectItem value="enfermagem">Enfermagem</SelectItem>
-            <SelectItem value="fisioterapia">Fisioterapia</SelectItem>
-            <SelectItem value="fonoaudiologia">Fonoaudiologia</SelectItem>
-            <SelectItem value="medicina">Medicina</SelectItem>
-            <SelectItem value="nutrição">Nutrição</SelectItem>
-            <SelectItem value="psicologia">Psicologia</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="flex gap-2 flex-1">
+          <Select value={specialty} onValueChange={setSpecialty}>
+            <SelectTrigger className="w-full sm:w-[240px]">
+              <div className="flex items-center gap-2">
+                <Filter className="size-4 text-muted-foreground" />
+                <SelectValue placeholder="Todas as profissões" />
+              </div>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas as profissões</SelectItem>
+              {professions.map((p) => (
+                <SelectItem key={p.id} value={p.name}>
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            variant="outline"
+            onClick={() => setProfessionsOpen(true)}
+            className="w-full sm:w-auto"
+            aria-label="Gerenciar profissões"
+          >
+            <Stethoscope className="size-4 mr-2" />
+            Profissões
+          </Button>
+        </div>
         <Button
           onClick={handleNew}
           className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground"
@@ -150,6 +164,7 @@ export function ProfissionaisList({ selectedProfId, onSelectProf }: Props) {
       )}
 
       <ProfissionalForm open={formOpen} onOpenChange={setFormOpen} item={editingItem} />
+      <ProfessionsDialog open={professionsOpen} onOpenChange={setProfessionsOpen} />
     </div>
   )
 }
