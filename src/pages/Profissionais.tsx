@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ProfissionaisList } from './profissionais/ProfissionaisList'
 import { CustosList } from './profissionais/CustosList'
 
+/** Módulo Profissionais: equipe + custos por plano (aba Profissões fica no painel direito). */
 export default function Profissionais() {
   const [selectedProfId, setSelectedProfId] = useState<string>('')
 
