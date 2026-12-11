@@ -15,6 +15,7 @@ const formatCurrency = (val: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val)
 
 // Paleta usada nas fatias (a categoria destacada recebe a cor âmbar).
+// Usada como padrão em saídas ou outros gráficos genéricos.
 const SLICE_COLORS = [
   '#3b82f6', // azul
   '#8b5cf6', // violeta
@@ -26,6 +27,20 @@ const SLICE_COLORS = [
   '#06b6d4', // ciano
   '#a855f7', // roxo
   '#64748b', // cinza
+]
+
+// Paleta para Entradas (ganhos): tons neutros, verdes, azuis, violetas, ciano, âmbar — NENHUM vermelho/rosa avermelhado.
+export const REVENUE_SLICE_COLORS = [
+  '#10b981', // esmeralda / verde ganho
+  '#0284c7', // azul céu
+  '#0d9488', // teal
+  '#8b5cf6', // violeta
+  '#84cc16', // lima
+  '#f59e0b', // âmbar
+  '#06b6d4', // ciano
+  '#6366f1', // índigo
+  '#14b8a6', // teal claro
+  '#64748b', // ardósia neutro
 ]
 
 export interface CategorySlice {
@@ -40,6 +55,7 @@ export function CategoryPieChart({
   slices,
   highlight,
   emptyIcon,
+  palette = SLICE_COLORS,
 }: {
   /** Título do gráfico, ex.: "Distribuição das Entradas". */
   title: string
@@ -53,6 +69,8 @@ export function CategoryPieChart({
   highlight?: string
   /** Ícone exibido quando não há dados no período. */
   emptyIcon?: React.ReactNode
+  /** Paleta de cores opcional para as fatias. */
+  palette?: string[]
 }) {
   const total = useMemo(() => slices.reduce((sum, s) => sum + s.value, 0), [slices])
 
@@ -74,10 +92,10 @@ export function CategoryPieChart({
         fill:
           highlight && s.name === highlight
             ? '#f59e0b'
-            : SLICE_COLORS[(s.name.charCodeAt(0) + s.name.length) % (SLICE_COLORS.length - 1)],
+            : palette[(s.name.charCodeAt(0) + s.name.length) % palette.length],
         percentage: (s.value / total) * 100,
       }))
-  }, [slices, total, highlight])
+  }, [slices, total, highlight, palette])
 
   return (
     <Card className="shadow-sm">
