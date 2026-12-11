@@ -103,6 +103,7 @@ export function RevenueList({ isAdmin, period }: { isAdmin?: boolean; period?: s
           period={period}
           slices={revenueSlices}
           palette={REVENUE_SLICE_COLORS}
+          colorMode="sequential"
           emptyIcon={<TrendingUp className="size-8 mb-2 opacity-40" />}
         />
 

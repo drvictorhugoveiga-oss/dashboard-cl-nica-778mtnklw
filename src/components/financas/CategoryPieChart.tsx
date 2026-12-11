@@ -29,19 +29,40 @@ const SLICE_COLORS = [
   '#64748b', // cinza
 ]
 
-// Paleta para Entradas (ganhos): tons neutros, verdes, azuis, violetas, ciano, âmbar — NENHUM vermelho/rosa avermelhado.
+// Paleta para Entradas (ganhos): SEM vermelho/rosa avermelhado e SEM tons parecidos em
+// posições vizinhas — alterna famílias de matiz (âmbar → azul → lima → violeta → laranja
+// → teal → magenta → ciano → ardósia), inclusive na volta (ardósia ↔ âmbar).
 export const REVENUE_SLICE_COLORS = [
-  '#10b981', // esmeralda / verde ganho
-  '#0284c7', // azul céu
-  '#0d9488', // teal
+  '#f59e0b', // âmbar (quente)
+  '#3b82f6', // azul (frio)
+  '#84cc16', // lima (verde-amarelado)
   '#8b5cf6', // violeta
-  '#84cc16', // lima
-  '#f59e0b', // âmbar
+  '#f97316', // laranja
+  '#14b8a6', // teal
+  '#ec4899', // magenta / rosa
   '#06b6d4', // ciano
-  '#6366f1', // índigo
-  '#14b8a6', // teal claro
   '#64748b', // ardósia neutro
 ]
+
+// Modo "sequential": as cores seguem a ordem das fatias (maior primeiro), de modo que
+// fatias vizinhas recebem cores vizinhas da paleta — projetada para alternar famílias.
+// Repetição só ocorre após esgotar a paleta e nunca entre fatias vizinhas
+// (inclusive entre a última e a primeira).
+export function assignSequentialFills(count: number, palette: string[]): string[] {
+  const fills: string[] = []
+  for (let i = 0; i < count; i++) {
+    let color = palette[i % palette.length]
+    if (i >= palette.length) {
+      const prev = fills[i - 1]
+      const first = fills[0]
+      if (color === prev || color === first) {
+        color = palette.find((c) => c !== prev && c !== first) ?? color
+      }
+    }
+    fills.push(color)
+  }
+  return fills
+}
 
 export interface CategorySlice {
   name: string
@@ -56,6 +77,7 @@ export function CategoryPieChart({
   highlight,
   emptyIcon,
   palette = SLICE_COLORS,
+  colorMode = 'hash',
 }: {
   /** Título do gráfico, ex.: "Distribuição das Entradas". */
   title: string
@@ -71,13 +93,19 @@ export function CategoryPieChart({
   emptyIcon?: React.ReactNode
   /** Paleta de cores opcional para as fatias. */
   palette?: string[]
+  /**
+   * Modo de atribuição de cores. "sequential" (padrão quando houver paleta
+   * explícita, ex. Entradas) segue a ordem das fatias; "hash" mantém a cor
+   * estável por categoria (usado na aba Saídas, que não deve mudar).
+   */
+  colorMode?: 'sequential' | 'hash'
 }) {
   const total = useMemo(() => slices.reduce((sum, s) => sum + s.value, 0), [slices])
 
   const chartData = useMemo(() => {
     if (total === 0) return []
     // Maior fatia primeiro, mas a fatia destacada (ex.: Impostos) vem na frente.
-    return [...slices]
+    const ordered = [...slices]
       .filter((s) => s.value > 0)
       .sort((a, b) => {
         if (highlight) {
@@ -86,16 +114,29 @@ export function CategoryPieChart({
         }
         return b.value - a.value
       })
-      .map((s) => ({
+    // No modo "sequential" as cores seguem a ordem das fatias (paleta projetada para
+    // alternar famílias de matiz e nunca repetir em vizinhas). No modo "hash" a cor é
+    // estável por categoria — mantido na aba Saídas, que não deve mudar.
+    const sequentialFills =
+      colorMode === 'sequential' ? assignSequentialFills(ordered.length, palette) : null
+    let sequentialIdx = 0
+    return ordered.map((s) => {
+      let fill: string
+      if (highlight && s.name === highlight) {
+        fill = '#f59e0b' // âmbar de destaque (ex.: Impostos, aba Saídas)
+      } else if (sequentialFills) {
+        fill = sequentialFills[sequentialIdx++]
+      } else {
+        fill = palette[(s.name.charCodeAt(0) + s.name.length) % palette.length]
+      }
+      return {
         name: s.name,
         value: s.value,
-        fill:
-          highlight && s.name === highlight
-            ? '#f59e0b'
-            : palette[(s.name.charCodeAt(0) + s.name.length) % palette.length],
+        fill,
         percentage: (s.value / total) * 100,
-      }))
-  }, [slices, total, highlight, palette])
+      }
+    })
+  }, [slices, total, highlight, palette, colorMode])
 
   return (
     <Card className="shadow-sm">
