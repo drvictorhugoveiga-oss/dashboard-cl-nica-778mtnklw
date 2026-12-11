@@ -44,6 +44,25 @@ export const REVENUE_SLICE_COLORS = [
   '#64748b', // ardósia neutro
 ]
 
+// Cores FIXAS por categoria da aba Entradas (pedidas pelo usuário): a chave é o nome
+// da categoria normalizado (minúsculas, sem acentos), então funcionam com qualquer
+// grafia ("Planos", "planos", "PLANOS"...). Aplicadas ANTES da paleta sequencial.
+export const REVENUE_FIXED_COLORS: Record<string, string> = {
+  planos: '#10b981', // verde (esmeralda)
+  consultas: '#3b82f6', // azul
+  particulares: '#f97316', // laranja
+  outros: '#8b5cf6', // roxo
+}
+
+/** Normaliza o nome da categoria para casamento fixo: minúsculas, sem acentos, sem espaços extras. */
+export function normalizeCategoryName(name: string): string {
+  return name
+    .trim()
+    .toLocaleLowerCase('pt-BR')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+}
+
 // Modo "sequential": as cores seguem a ordem das fatias (maior primeiro), de modo que
 // fatias vizinhas recebem cores vizinhas da paleta — projetada para alternar famílias.
 // Repetição só ocorre após esgotar a paleta e nunca entre fatias vizinhas
@@ -78,6 +97,7 @@ export function CategoryPieChart({
   emptyIcon,
   palette = SLICE_COLORS,
   colorMode = 'hash',
+  fixedColors,
 }: {
   /** Título do gráfico, ex.: "Distribuição das Entradas". */
   title: string
@@ -99,6 +119,13 @@ export function CategoryPieChart({
    * estável por categoria (usado na aba Saídas, que não deve mudar).
    */
   colorMode?: 'sequential' | 'hash'
+  /**
+   * Mapa opcional de cores FIXAS por categoria (chave = nome normalizado).
+   * Quando a categoria existe no mapa, recebe sempre essa cor, independente
+   * da posição. Usado na aba Entradas (REVENUE_FIXED_COLORS). A paleta do
+   * fallback sequencial evita as cores fixas em uso, quando possível.
+   */
+  fixedColors?: Record<string, string>
 }) {
   const total = useMemo(() => slices.reduce((sum, s) => sum + s.value, 0), [slices])
 
@@ -117,12 +144,24 @@ export function CategoryPieChart({
     // No modo "sequential" as cores seguem a ordem das fatias (paleta projetada para
     // alternar famílias de matiz e nunca repetir em vizinhas). No modo "hash" a cor é
     // estável por categoria — mantido na aba Saídas, que não deve mudar.
+    // Cores fixas (Entradas) têm precedência: o fallback sequencial usa uma paleta
+    // sem as cores fixas já em uso, para não colidir com elas (quando sobram >= 2 opções).
+    const usedFixedColors = new Set(
+      ordered
+        .map((s) => fixedColors?.[normalizeCategoryName(s.name)])
+        .filter((c): c is string => Boolean(c)),
+    )
+    const fallbackPalette = palette.filter((c) => !usedFixedColors.has(c))
+    const sequentialPalette = fallbackPalette.length >= 2 ? fallbackPalette : palette
     const sequentialFills =
-      colorMode === 'sequential' ? assignSequentialFills(ordered.length, palette) : null
+      colorMode === 'sequential' ? assignSequentialFills(ordered.length, sequentialPalette) : null
     let sequentialIdx = 0
     return ordered.map((s) => {
       let fill: string
-      if (highlight && s.name === highlight) {
+      const fixedFill = fixedColors?.[normalizeCategoryName(s.name)]
+      if (fixedFill) {
+        fill = fixedFill
+      } else if (highlight && s.name === highlight) {
         fill = '#f59e0b' // âmbar de destaque (ex.: Impostos, aba Saídas)
       } else if (sequentialFills) {
         fill = sequentialFills[sequentialIdx++]
@@ -136,7 +175,7 @@ export function CategoryPieChart({
         percentage: (s.value / total) * 100,
       }
     })
-  }, [slices, total, highlight, palette, colorMode])
+  }, [slices, total, highlight, palette, colorMode, fixedColors])
 
   return (
     <Card className="shadow-sm">

@@ -16,7 +16,11 @@ import { format } from 'date-fns'
 import { RevenueDialog, paymentMethodLabel } from '@/components/financas/RevenueDialog'
 import { useToast } from '@/hooks/use-toast'
 import { Badge } from '@/components/ui/badge'
-import { CategoryPieChart, REVENUE_SLICE_COLORS } from '@/components/financas/CategoryPieChart'
+import {
+  CategoryPieChart,
+  REVENUE_SLICE_COLORS,
+  REVENUE_FIXED_COLORS,
+} from '@/components/financas/CategoryPieChart'
 import { isInstallmentRow } from '@/lib/installments'
 
 export function RevenueList({ isAdmin, period }: { isAdmin?: boolean; period?: string }) {
@@ -104,6 +108,7 @@ export function RevenueList({ isAdmin, period }: { isAdmin?: boolean; period?: s
           slices={revenueSlices}
           palette={REVENUE_SLICE_COLORS}
           colorMode="sequential"
+          fixedColors={REVENUE_FIXED_COLORS}
           emptyIcon={<TrendingUp className="size-8 mb-2 opacity-40" />}
         />
 
