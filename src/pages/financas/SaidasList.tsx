@@ -35,7 +35,11 @@ import {
 import pb from '@/lib/pocketbase/client'
 import { useRealtime } from '@/hooks/use-realtime'
 import { getSystemConfig, updateSystemConfig, SystemConfig } from '@/services/system_config'
-import { CategoryPieChart } from '@/components/financas/CategoryPieChart'
+import {
+  CategoryPieChart,
+  SAIDA_FIXED_COLORS,
+  SAIDA_SLICE_COLORS,
+} from '@/components/financas/CategoryPieChart'
 import { SaidaDialog } from '@/components/financas/SaidaDialog'
 import { useToast } from '@/hooks/use-toast'
 
@@ -469,6 +473,8 @@ export function SaidasList({ isAdmin, period }: { isAdmin?: boolean; period?: st
           period={period}
           slices={chartSlices}
           highlight="Impostos"
+          palette={SAIDA_SLICE_COLORS}
+          fixedColors={SAIDA_FIXED_COLORS}
           emptyIcon={<TrendingDown className="size-8 mb-2 opacity-40" />}
         />
 

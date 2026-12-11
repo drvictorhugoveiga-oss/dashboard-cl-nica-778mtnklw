@@ -54,6 +54,31 @@ export const REVENUE_FIXED_COLORS: Record<string, string> = {
   outros: '#8b5cf6', // roxo
 }
 
+// Cores FIXAS por categoria da aba Saídas (pedidas pelo usuário). Mesma regra de casamento
+// da aba Entradas: nome normalizado (minúsculas, sem acentos).
+export const SAIDA_FIXED_COLORS: Record<string, string> = {
+  repasse: '#ef4444', // vermelho
+  salario: '#3b82f6', // azul
+  bonus: '#a855f7', // roxo
+  'decimo terceiro': '#6b7280', // cinza
+  impostos: '#f97316', // laranja
+  'vale refeicao': '#1f2937', // preto (grafite, legível sobre fundo escuro)
+  'vale transporte': '#1f2937', // preto (grafite, legível sobre fundo escuro)
+}
+
+// Paleta de fallback para as demais categorias de Saídas: SEM vermelho e sem as cores
+// fixas acima (o gráfico filtra as que já estiverem em uso no mês).
+export const SAIDA_SLICE_COLORS = [
+  '#14b8a6', // teal
+  '#84cc16', // lima
+  '#ec4899', // rosa
+  '#06b6d4', // ciano
+  '#eab308', // amarelo
+  '#8b5cf6', // violeta
+  '#10b981', // esmeralda
+  '#6366f1', // índigo
+]
+
 /** Normaliza o nome da categoria para casamento fixo: minúsculas, sem acentos, sem espaços extras. */
 export function normalizeCategoryName(name: string): string {
   return name
@@ -166,7 +191,7 @@ export function CategoryPieChart({
       } else if (sequentialFills) {
         fill = sequentialFills[sequentialIdx++]
       } else {
-        fill = palette[(s.name.charCodeAt(0) + s.name.length) % palette.length]
+        fill = sequentialPalette[(s.name.charCodeAt(0) + s.name.length) % sequentialPalette.length]
       }
       return {
         name: s.name,
